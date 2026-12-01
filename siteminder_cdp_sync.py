@@ -53,8 +53,8 @@ def archive_siteminder_snapshot(payload: dict, max_keep_days: int = 120):
     return arch_path
 
 PROPERTY_ID = "1bd893db-536e-44df-80de-7395edace58e"
-DASHBOARD_URL = f"https://app.siteminder.com/web/cm/properties/{PROPERTY_ID}/dashboard"
-INVENTORY_URL = f"https://app.siteminder.com/web/cm/properties/{PROPERTY_ID}/inventory"
+DASHBOARD_URL = f"https://platform.siteminder.com/dashboard/{PROPERTY_ID}"
+INVENTORY_URL = f"https://platform.siteminder.com/properties/{PROPERTY_ID}/distribution/inventory/rooms-and-rates"
 
 ROOM_LABEL_TO_CODE = [
     ("豪華家庭房", "DF"),
@@ -164,49 +164,75 @@ def _discover_siteminder_target(unattended: bool = True):
 
 
 def _js_parse_inventory_window():
-    """唯讀解析當前 SiteMinder Inventory 網格（14 天視窗），回傳日期、房價、庫存與 MinLOS。"""
+    """唯讀解析當前 SiteMinder Platform Inventory 網格（?viewMode=editable，14 天視窗），回傳各房型可售數與標準房價(不含早)。"""
     return r"""
     (() => {
       const text = document.body ? document.body.innerText : '';
       const url = location.href;
-      if (/login|signin|auth/i.test(url) || /Sign in to SiteMinder/i.test(text)) {
+      if (/login|signin|authx/i.test(url) || /Sign in to SiteMinder|Please,\s*log in/i.test(text)) {
         return { logged_out: true, url };
       }
 
-      // 擷取頁面所有日期標頭 (例如 "Nov\n23\nMon" 或 "23 Nov" 或 data attributes)
-      const monthMap = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+      // 擷取 14 天標頭 (例如 "1\nDEC\nTue" 或 URL startDate)
+      const monthMap = {JAN:1,FEB:2,MAR:3,APR:4,MAY:5,JUN:6,JUL:7,AUG:8,SEP:9,OCT:10,NOV:11,DEC:12};
       const headers = [];
-      const headerEls = document.querySelectorAll('[class*="calendar"] th, thead th, [role="columnheader"], .sm-inventory-date, [data-testid*="date"]');
-      headerEls.forEach(el => {
-        const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
-        const m = t.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b[^\d]{0,5}(\d{1,2})\b/i)
-               || t.match(/\b(\d{1,2})\b[^\w]{0,5}(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i);
-        if (m) {
-          let monStr, dayNum;
-          if (monthMap[m[1].slice(0,3)]) { monStr = m[1].slice(0,3); dayNum = parseInt(m[2], 10); }
-          else { dayNum = parseInt(m[1], 10); monStr = m[2].slice(0,3); }
-          const key = monStr + '-' + dayNum;
-          if (!headers.some(h => h.key === key)) {
-            headers.push({ key, mon: monthMap[monStr], day: dayNum });
-          }
-        }
-      });
-
-      // 掃描所有含房型關鍵字的行區塊，讀取 input 數值（100% 唯讀，不觸發任何變更）
-      const rows = [];
-      const trs = Array.from(document.querySelectorAll('tr, [role="row"]'));
-      for (const tr of trs) {
-        const label = (tr.innerText || '').replace(/\s+/g, ' ').trim();
-        if (!label) continue;
-        const inputs = Array.from(tr.querySelectorAll('input')).map(inp => {
-          if (inp.type === 'checkbox') return inp.checked ? 'Y' : 'N';
-          return (inp.value || '').trim();
-        });
-        if (inputs.length >= 7) {
-          rows.push({ label: label.slice(0, 100), inputs });
+      const mUrl = url.match(/startDate=(\d{4})-(\d{2})-(\d{2})/);
+      if (mUrl) {
+        const base = new Date(Date.UTC(parseInt(mUrl[1],10), parseInt(mUrl[2],10)-1, parseInt(mUrl[3],10)));
+        for (let i = 0; i < 14; i++) {
+          const d = new Date(base.getTime() + i * 86400000);
+          headers.push({ iso: d.toISOString().slice(0, 10) });
         }
       }
-      return { logged_out: false, url, headers, row_count: rows.length, rows };
+
+      // 遍歷 DOM 依序擷取 h2 房型 (排除 '(停用)')、AVAILABILITY 14格 與 h3 '標準房價(不含早)' 14格
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+      const blocks = [];
+      let curRoom = null;
+      let mode = null; // 'avail' | 'ro_rate' | null
+      let buf = [];
+
+      const flushBuf = () => {
+        if (curRoom && mode && buf.length >= 14) {
+          blocks.push({ room: curRoom, kind: mode, values: buf.slice(0, 14) });
+        }
+        buf = [];
+        mode = null;
+      };
+
+      let node;
+      while ((node = walker.nextNode())) {
+        const tag = node.tagName;
+        if (tag === 'H2') {
+          flushBuf();
+          const h2t = (node.innerText || '').trim();
+          curRoom = /停用/.test(h2t) ? null : h2t;
+        } else if (tag === 'H3') {
+          flushBuf();
+          const h3t = (node.innerText || '').trim();
+          if (curRoom && h3t.includes('標準房價(不含早)')) {
+            mode = 'ro_rate_pending';
+          }
+        } else if (curRoom) {
+          const ks = node.getAttribute && node.getAttribute('aria-keyshortcuts');
+          if (!ks && node.children.length === 0) {
+            const lt = (node.innerText || '').trim();
+            if (lt === 'AVAILABILITY') {
+              flushBuf();
+              mode = 'avail';
+            } else if (lt === 'RATES' && mode === 'ro_rate_pending') {
+              buf = [];
+              mode = 'ro_rate';
+            }
+          } else if (ks && ks.includes('ArrowRight') && (mode === 'avail' || mode === 'ro_rate')) {
+            const v = (node.innerText || '').replace(/[^\d.]/g, '').trim();
+            if (v !== '') buf.push(v);
+            if (buf.length === 14) flushBuf();
+          }
+        }
+      }
+      flushBuf();
+      return { logged_out: false, url, headers, blocks };
     })()
     """
 
@@ -299,83 +325,46 @@ def run_siteminder_sync(unattended: bool = True, windows_count: int = 3):
             logger.warning(f"[WARN] {msg}")
             return _save_sync_status("logged_out", mode, msg)
 
-        # 3. 前往 Inventory 讀取多期 14 天網格（唯讀，絕不點擊 Save/Update）
-        client.send("Page.navigate", {"url": INVENTORY_URL}, session_id=sid, timeout=15)
-        time.sleep(5.0)
-
+        # 3. 前往 Inventory (?viewMode=editable 唯讀顯示模式，一次完整呈現全部 10 種房型之可售數與標準房價)
         inv_merged = dict(existing.get("inventory", {}))
         today = datetime.date.today()
         captured_dates = set()
 
         for w_idx in range(windows_count):
+            win_start = today + datetime.timedelta(days=14 * w_idx)
+            win_start_iso = win_start.strftime("%Y-%m-%d")
+            win_url = f"{INVENTORY_URL}/?startDate={win_start_iso}&viewMode=editable"
+            client.send("Page.navigate", {"url": win_url}, session_id=sid, timeout=18)
+            time.sleep(5.5)
+
             parsed = client.eval_js(_js_parse_inventory_window(), session_id=sid, timeout=12) or {}
             if parsed.get("logged_out"):
                 break
 
-            headers = parsed.get("headers", [])
-            # 將 (mon, day) 還原為正確 ISO 年份（跨年自動 +1）
-            iso_dates = []
-            cur_y = today.year
-            prev_m = today.month
-            for h in headers:
-                m_num, d_num = int(h["mon"]), int(h["day"])
-                if m_num < prev_m and (prev_m - m_num) >= 6:
-                    cur_y += 1
-                prev_m = m_num
-                try:
-                    iso_dates.append(datetime.date(cur_y, m_num, d_num).strftime("%Y-%m-%d"))
-                except ValueError:
-                    iso_dates.append(None)
-
-            # 解析每一房型的可售數 (avail) 與 標準房價(不含早) 掛牌價
-            active_rt = None
-            for row in parsed.get("rows", []):
-                lbl = row.get("label", "")
-                inps = row.get("inputs", [])
-                rt_hit = _match_room_code(lbl)
-                if rt_hit and "標準房價" not in lbl and "含早" not in lbl:
-                    active_rt = rt_hit
-                    # 可售庫存列（通常為純小整數 0~30）
-                    nums = [int(re.sub(r"[^\d]", "", x)) for x in inps if re.sub(r"[^\d]", "", x).isdigit()]
-                    if len(inps) >= len(iso_dates) and iso_dates and nums and max(nums) <= 50:
-                        for idx, d_iso in enumerate(iso_dates):
-                            if not d_iso or idx >= len(inps):
-                                continue
-                            val_s = re.sub(r"[^\d]", "", inps[idx])
-                            if val_s.isdigit():
-                                inv_merged.setdefault(d_iso, {"ss": "N", "mlos": 1, "rooms": {}})
-                                inv_merged[d_iso]["rooms"].setdefault(active_rt, {"r": 0, "a": 0})
-                                inv_merged[d_iso]["rooms"][active_rt]["a"] = int(val_s)
-                                captured_dates.add(d_iso)
-                elif "標準房價(不含早)" in lbl and active_rt:
-                    for idx, d_iso in enumerate(iso_dates):
-                        if not d_iso or idx >= len(inps):
-                            continue
-                        val_s = re.sub(r"[^\d.]", "", inps[idx])
+            iso_dates = [(win_start + datetime.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(14)]
+            for blk in parsed.get("blocks", []):
+                rt_hit = _match_room_code(blk.get("room", ""))
+                kind = blk.get("kind")
+                vals = blk.get("values", [])
+                if not rt_hit or len(vals) < 14:
+                    continue
+                for idx, d_iso in enumerate(iso_dates):
+                    v_str = str(vals[idx]).strip()
+                    if kind == "avail" and v_str.isdigit():
+                        inv_merged.setdefault(d_iso, {"ss": "N", "mlos": 1, "rooms": {}})
+                        inv_merged[d_iso]["rooms"].setdefault(rt_hit, {"r": 0, "a": 0})
+                        inv_merged[d_iso]["rooms"][rt_hit]["a"] = int(v_str)
+                        captured_dates.add(d_iso)
+                    elif kind == "ro_rate":
                         try:
-                            price = int(round(float(val_s)))
+                            price = int(round(float(v_str)))
                         except Exception:
                             continue
                         if price >= 1000:
                             inv_merged.setdefault(d_iso, {"ss": "N", "mlos": 1, "rooms": {}})
-                            inv_merged[d_iso]["rooms"].setdefault(active_rt, {"r": 0, "a": 0})
-                            inv_merged[d_iso]["rooms"][active_rt]["r"] = price
+                            inv_merged[d_iso]["rooms"].setdefault(rt_hit, {"r": 0, "a": 0})
+                            inv_merged[d_iso]["rooms"][rt_hit]["r"] = price
                             captured_dates.add(d_iso)
-
-            # 翻下一頁 14 天（純瀏覽導覽按鈕，非資料修改鍵）
-            if w_idx < windows_count - 1:
-                clicked = client.eval_js(
-                    """(() => {
-                        const btn = document.querySelector('button[aria-label*="next" i], button[title*="next" i], [data-testid*="next-period"], .sm-calendar-next');
-                        if (btn) { btn.click(); return true; }
-                        return false;
-                    })()""",
-                    session_id=sid,
-                    timeout=8,
-                )
-                if not clicked:
-                    break
-                time.sleep(3.5)
 
         # 4. 乾淨切回 Dashboard
         client.send("Page.navigate", {"url": DASHBOARD_URL}, session_id=sid, timeout=12)
