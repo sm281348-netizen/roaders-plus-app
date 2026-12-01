@@ -1,0 +1,1401 @@
+# -*- coding: utf-8 -*-
+"""
+hr_eval_engine.py
+路徒 PLUS 行旅（站前館）電子化績效考核核心引擎
+========================================================
+職責：
+1. 解析總部人資考核表 Excel (.xlsx) 30 頁籤結構（動態擷取個人 14+1 題綱、異質權重、一二層主管與既填分數）。
+2. 100% 對齊 Excel ROUND_HALF_UP 逐題四捨五入計分邏輯（消除 Python 銀行家捨入法 4.45 -> 4.4 尾差）。
+3. 透過 gspread 實作 Append-Only 原子寫入（eval_submissions_log），根絕多人同時送出覆蓋災難。
+4. 壓縮保存原始 .xlsx 模版二進位檔至雲端，支援隨時無損回填黃底儲存格匯出繳回總部人資，並支援總部填回檔差額吸回。
+5. 提供核定成績一鍵對齊推送至 bonus_config（連動人事概況「純點數積分制」獎金分配系統）。
+"""
+
+import os
+import io
+import re
+import json
+import uuid
+import zlib
+import base64
+import datetime
+from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
+
+import openpyxl
+import pandas as pd
+import streamlit as st
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+LOCAL_CACHE_DIR = os.path.join(APP_DIR, "data", "hr_eval_cache")
+
+# Google Sheets 專屬工作表名稱（自動建立，免手動開表）
+WS_META = "eval_period_meta"
+WS_ROSTER = "eval_roster_tpl"
+WS_LOG = "eval_submissions_log"
+WS_ARCHIVE = "eval_final_archive"
+
+META_COLS = [
+    "period", "period_range", "cutoff_date", "blind_self_first",
+    "is_locked", "hq_accounts_json", "updated_at", "xlsx_chunks_start",
+]
+ROSTER_COLS = [
+    "period", "seq", "sheet_name", "emp_id", "name", "dept", "dept_short",
+    "title", "eval_role", "hire_date", "l1_manager", "l2_manager",
+    "pin_code", "items_schema_json",
+]
+LOG_COLS = [
+    "log_id", "submitted_at", "period", "emp_id", "emp_name",
+    "rater_tier", "rater_id", "rater_name", "status",
+    "raw_scores_json", "task_subtotal", "att_subtotal", "total_score",
+    "feedback_category", "feedback_comment", "gm_rec_category", "gm_rec_reason",
+]
+ARCHIVE_COLS = [
+    "period", "emp_id", "name", "dept_short", "title", "eval_role", "hire_date",
+    "l1_manager", "l2_manager", "self_total", "l1_total", "l2_total",
+    "final_mgr_avg", "grade", "self_mgr_gap", "l1_feedback_cat", "l1_feedback_text",
+    "l2_feedback_cat", "l2_feedback_text", "gm_rec_cat", "gm_rec_reason", "archived_at",
+]
+
+FEEDBACK_CATEGORIES = [
+    "1.尚未做但應該做",
+    "2.員工已經做但應改變方式做",
+    "3.員工已經做但應停止",
+    "4.員工已經做得很好，並且應該繼續做",
+]
+
+GM_REC_CATEGORIES = [
+    "",
+    "校正薪資",
+    "晉升",
+    "特殊表現",
+]
+
+SCORE_ANCHORS_TEXT = (
+    "📌 **評分標準（0.0–10.0 分，最多一位小數）**："
+    "`10` 超出標準令人讚賞 ｜ `8.0–9.9` 符合且部分超出 ｜ "
+    "`7.0–7.9` 符合標準 ｜ `6.0–6.9` 部分符合 ｜ `≤5.9` 大部分不符合/不足"
+)
+
+
+# ==============================================================================
+# 1. 精準數學與計分核心（100% 對齊 Excel ROUND 四捨五入）
+# ==============================================================================
+def excel_round(val, digits: int = 1) -> float:
+    """使用標準四捨五入 (ROUND_HALF_UP)，確保如 8.9*0.05*10 = 4.45 -> 4.5 與 Excel 完全一致"""
+    if val is None or val == "":
+        return 0.0
+    try:
+        d = Decimal(str(val))
+        q = Decimal("1") if digits == 0 else Decimal("0." + "0" * (digits - 1) + "1")
+        return float(d.quantize(q, rounding=ROUND_HALF_UP))
+    except (InvalidOperation, ValueError, TypeError):
+        return 0.0
+
+
+def clean_emp_id(raw) -> str:
+    if raw is None:
+        return ""
+    s = str(raw).strip()
+    s = re.sub(r"\.0$", "", s)
+    return "" if s.lower() == "nan" else s
+
+
+def normalize_dept_short(raw_dept: str) -> str:
+    s = str(raw_dept or "").strip()
+    if "工務" in s:
+        return "工務"
+    if "房務" in s or "公清" in s:
+        return "房務"
+    if "餐飲" in s or "Peak" in s or "食堂" in s:
+        return "餐飲"
+    if "櫃檯" in s or "櫃台" in s or "客務" in s:
+        return "櫃檯"
+    if "站前" in s or "館長" in s:
+        return "館長室"
+    return s or "未分類"
+
+
+def compute_grade(score: float | None) -> str:
+    if score is None:
+        return "未評定"
+    if score >= 90.0:
+        return "優等"
+    if score >= 80.0:
+        return "甲等"
+    if score >= 70.0:
+        return "乙等"
+    return "丙等"
+
+
+def parse_valid_score(val) -> float | None:
+    """驗證單題分數是否介於 0~10（至多一位小數），空白回傳 None"""
+    if val is None or str(val).strip() == "":
+        return None
+    try:
+        f = float(val)
+        if f < 0.0 or f > 10.0:
+            return None
+        return excel_round(f, 1)
+    except (ValueError, TypeError):
+        return None
+
+
+def calculate_tier_scores(items_schema: list, raw_scores: dict, allow_bonus: bool = True) -> dict:
+    """
+    依個人題庫權重計算單一層級（SELF / L1 / L2）之：
+    - task_subtotal: 主要工作任務小計（含選填加分項）
+    - att_subtotal: 核心態度指標小計
+    - total_score: 合計總分
+    - req_filled / req_total: 必填題完成數（標準為 14 題）
+    - item_weighted: 各題換算後得分字典
+    """
+    task_sum = Decimal("0.0")
+    att_sum = Decimal("0.0")
+    task_filled = 0
+    att_filled = 0
+    req_filled = 0
+    req_total = 0
+    missing_titles = []
+    item_weighted = {}
+
+    for it in items_schema:
+        k = it["key"]
+        sec = it["section"]
+        w = Decimal(str(it["weight"]))
+        is_opt = bool(it.get("optional", False))
+        s_val = parse_valid_score(raw_scores.get(k))
+
+        if not is_opt:
+            req_total += 1
+            if s_val is not None:
+                req_filled += 1
+            else:
+                missing_titles.append(f"第{it['seq']}題「{it['title']}」")
+
+        if sec == "bonus" and not allow_bonus:
+            item_weighted[k] = None
+            continue
+
+        if s_val is not None:
+            pts = (Decimal(str(s_val)) * w * Decimal("10")).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+            item_weighted[k] = float(pts)
+            if sec in ("task", "bonus"):
+                task_sum += pts
+                task_filled += 1
+            elif sec == "attitude":
+                att_sum += pts
+                att_filled += 1
+        else:
+            item_weighted[k] = None
+
+    has_any = (task_filled + att_filled) > 0
+    total = float(task_sum + att_sum) if has_any else None
+    return {
+        "task_subtotal": float(task_sum) if task_filled > 0 else None,
+        "att_subtotal": float(att_sum) if att_filled > 0 else None,
+        "total_score": excel_round(total, 1) if total is not None else None,
+        "req_filled": req_filled,
+        "req_total": req_total,
+        "is_complete": (req_filled == req_total and req_total > 0),
+        "missing_titles": missing_titles,
+        "item_weighted": item_weighted,
+    }
+
+
+def compute_final_manager_summary(l1_total: float | None, l2_total: float | None, l2_manager: str = "") -> dict:
+    """
+    對齊 Excel L26 公式：=IF(COUNT(M25:N25)=0,"",ROUND(AVERAGE(M25:N25),1))
+    同時標記是否為「雙層皆完評之正式核定分 (is_final)」。
+    """
+    l2_required = bool(str(l2_manager).strip() and str(l2_manager).strip() != "-")
+    valid_mgr = [x for x in (l1_total, l2_total) if x is not None]
+    if not valid_mgr:
+        return {"mgr_avg": None, "grade": "未評定", "is_final": False}
+
+    avg_val = excel_round(sum(valid_mgr) / len(valid_mgr), 1)
+    is_final = (l1_total is not None) and ((l2_total is not None) or (not l2_required))
+    return {
+        "mgr_avg": avg_val,
+        "grade": compute_grade(avg_val),
+        "is_final": is_final,
+    }
+
+
+# ==============================================================================
+# 2. 人資原版 Excel (.xlsx) 解析器與無損回填匯出器
+# ==============================================================================
+def _extract_signer_name(header_text: str) -> str:
+    """從『第一層主管簽名（余冠傑）』擷取括號內姓名"""
+    if not header_text:
+        return ""
+    m = re.search(r"[（(]([^）)]+)[）)]", str(header_text))
+    return m.group(1).strip() if m else ""
+
+
+def _format_date_str(val) -> str:
+    if val is None or val == "":
+        return ""
+    if isinstance(val, (datetime.datetime, datetime.date)):
+        return val.strftime("%Y-%m-%d")
+    s = str(val).strip()
+    m = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})", s)
+    if m:
+        return f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    return s
+
+
+def _derive_default_pin(hire_date_str: str, emp_id: str) -> str:
+    """預設驗證碼採到職月日 MMDD（如 2022-06-21 -> 0621），若無到職日則取工號末四碼"""
+    m = re.match(r"^\d{4}-(\d{2})-(\d{2})$", str(hire_date_str or "").strip())
+    if m:
+        return f"{m.group(1)}{m.group(2)}"
+    eid_digits = re.sub(r"\D", "", str(emp_id or ""))
+    if len(eid_digits) >= 4:
+        return eid_digits[-4:]
+    return "0000"
+
+
+def parse_hr_eval_workbook(xlsx_bytes: bytes) -> dict:
+    """
+    解析總部人資考核表 Excel 二進位內容，回傳：
+    - period, period_range, cutoff_date
+    - roster: 27 位同仁完整題庫、權重、主管對應與預設 PIN
+    - prefilled_logs: 若該 Excel 已填有部分或全部成績（如總部填回二層、或匯入上半年歷史檔），自動轉為標準評核紀錄
+    - hq_accounts: 不在館內受評名單內之總部評核主管（如江佩如、許祥誌）虛擬登入帳號設定
+    """
+    wb_val = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=True)
+    wb_fml = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=False)
+
+    # 先從『名單與進度』讀取主管對應字典（若有）
+    list_sup_map = {}
+    if "名單與進度" in wb_val.sheetnames:
+        ws_l = wb_val["名單與進度"]
+        for r in range(4, ws_l.max_row + 1):
+            nm = str(ws_l.cell(r, 2).value or "").strip()
+            eid = clean_emp_id(ws_l.cell(r, 3).value)
+            l1 = str(ws_l.cell(r, 7).value or "").strip()
+            l2 = str(ws_l.cell(r, 8).value or "").strip()
+            if eid or nm:
+                list_sup_map[eid or nm] = {"l1": l1, "l2": l2, "seq": ws_l.cell(r, 1).value or (r - 3)}
+
+    skip_sheets = {"填寫說明", "名單與進度", "匯出"}
+    emp_sheets = [s for s in wb_fml.sheetnames if s not in skip_sheets]
+
+    roster = []
+    prefilled_logs = []
+    detected_period = ""
+    detected_range = ""
+    detected_cutoff = ""
+
+    for idx, s_name in enumerate(emp_sheets, 1):
+        ws = wb_val[s_name]
+        ws_f = wb_fml[s_name]
+
+        emp_id = clean_emp_id(ws.cell(4, 2).value or ws_f.cell(4, 2).value)
+        name = str(ws.cell(4, 5).value or ws_f.cell(4, 5).value or "").strip()
+        if not name and not emp_id:
+            continue
+
+        dept = str(ws.cell(5, 2).value or "").strip()
+        eval_role = str(ws.cell(5, 5).value or "").strip()
+        title = str(ws.cell(6, 2).value or "").strip()
+        hire_date = _format_date_str(ws.cell(6, 5).value or ws_f.cell(6, 5).value)
+        period = str(ws.cell(8, 2).value or ws_f.cell(8, 2).value or "").strip() or "2026下半年"
+
+        p_start = _format_date_str(ws.cell(7, 16).value or ws_f.cell(7, 16).value)
+        p_end = _format_date_str(ws.cell(7, 17).value or ws_f.cell(7, 17).value)
+        if p_start and p_end:
+            p_range = f"{p_start.replace('-', '/')} – {p_end.replace('-', '/')}"
+        else:
+            p_range = str(ws.cell(7, 2).value or "2026/07/01 – 2026/12/31").strip()
+
+        if not detected_period:
+            detected_period = period
+        if not detected_range:
+            detected_range = p_range
+        if not detected_cutoff and p_end:
+            detected_cutoff = p_end
+
+        sup_info = list_sup_map.get(emp_id) or list_sup_map.get(name) or {}
+        l1_mgr = sup_info.get("l1") or _extract_signer_name(ws_f.cell(38, 4).value)
+        l2_mgr = sup_info.get("l2") or _extract_signer_name(ws_f.cell(38, 8).value)
+        seq_no = int(sup_info.get("seq") or idx)
+
+        # 動態擷取 15 道題綱與座標（10 任務 + 1 選填加分 + 4 核心態度）
+        items_schema = []
+        # 左欄任務 1..5 (Rows 11..15)
+        for r in range(11, 16):
+            t_name = str(ws_f.cell(r, 1).value or "").strip()
+            t_seq = ws_f.cell(r, 2).value or (r - 10)
+            t_desc = str(ws_f.cell(r, 3).value or "").strip()
+            t_w = float(ws.cell(r, 4).value if ws.cell(r, 4).value is not None else 0.05)
+            items_schema.append({
+                "key": f"T{r - 10}",
+                "section": "task",
+                "seq": str(t_seq),
+                "title": t_name,
+                "desc": t_desc,
+                "weight": t_w,
+                "optional": False,
+                "cells": {"SELF": f"E{r}", "L1": f"F{r}", "L2": f"G{r}"},
+            })
+
+        # 右欄任務 6..10 (Rows 11..15)
+        for r in range(11, 16):
+            t_name = str(ws_f.cell(r, 8).value or "").strip()
+            t_seq = ws_f.cell(r, 9).value or (r - 5)
+            t_desc = str(ws_f.cell(r, 10).value or "").strip()
+            t_w = float(ws.cell(r, 11).value if ws.cell(r, 11).value is not None else 0.05)
+            items_schema.append({
+                "key": f"T{r - 5}",
+                "section": "task",
+                "seq": str(t_seq),
+                "title": t_name,
+                "desc": t_desc,
+                "weight": t_w,
+                "optional": False,
+                "cells": {"SELF": f"L{r}", "L1": f"M{r}", "L2": f"N{r}"},
+            })
+
+        # 加分項 (Row 16)
+        b_name = str(ws_f.cell(16, 1).value or "加分(選填)").strip()
+        b_desc = str(ws_f.cell(16, 3).value or "").strip()
+        b_w = float(ws.cell(16, 4).value if ws.cell(16, 4).value is not None else 0.05)
+        items_schema.append({
+            "key": "TBONUS",
+            "section": "bonus",
+            "seq": "加",
+            "title": b_name,
+            "desc": b_desc,
+            "weight": b_w,
+            "optional": True,
+            "cells": {"SELF": "E16", "L1": "F16", "L2": "G16"},
+        })
+
+        # 核心態度指標 1..4 (Rows 20..23)
+        for r in range(20, 24):
+            a_name = str(ws_f.cell(r, 1).value or "").strip()
+            a_desc = str(ws_f.cell(r, 2).value or "").strip()
+            a_w = float(ws.cell(r, 11).value if ws.cell(r, 11).value is not None else (0.2 if r == 20 else 0.1))
+            items_schema.append({
+                "key": f"A{r - 19}",
+                "section": "attitude",
+                "seq": str(r - 9),
+                "title": a_name,
+                "desc": a_desc,
+                "weight": a_w,
+                "optional": False,
+                "cells": {"SELF": f"L{r}", "L1": f"M{r}", "L2": f"N{r}"},
+            })
+
+        emp_entry = {
+            "period": period,
+            "seq": seq_no,
+            "sheet_name": s_name,
+            "emp_id": emp_id,
+            "name": name,
+            "dept": dept,
+            "dept_short": normalize_dept_short(dept),
+            "title": title,
+            "eval_role": eval_role,
+            "hire_date": hire_date,
+            "l1_manager": l1_mgr,
+            "l2_manager": l2_mgr,
+            "pin_code": _derive_default_pin(hire_date, emp_id),
+            "items_schema": items_schema,
+        }
+        roster.append(emp_entry)
+
+        # 檢查此頁籤是否已有填寫好的分數或評語（支援匯入半成品或歷史完成檔）
+        for tier_code, rater_nm, fb_cat_cell, fb_txt_cell in [
+            ("SELF", name, None, None),
+            ("L1", l1_mgr, "B31", "D31"),
+            ("L2", l2_mgr, "B32", "D32"),
+        ]:
+            tier_scores = {}
+            for it in items_schema:
+                coord = it["cells"][tier_code]
+                raw_v = ws[coord].value
+                if raw_v is None:
+                    raw_v = ws_f[coord].value
+                sv = parse_valid_score(raw_v)
+                if sv is not None:
+                    tier_scores[it["key"]] = sv
+
+            fb_cat = str(ws[fb_cat_cell].value or ws_f[fb_cat_cell].value or "").strip() if fb_cat_cell else ""
+            fb_txt = str(ws[fb_txt_cell].value or ws_f[fb_txt_cell].value or "").strip() if fb_txt_cell else ""
+
+            if tier_scores or fb_cat or fb_txt:
+                calc = calculate_tier_scores(items_schema, tier_scores, allow_bonus=(tier_code != "SELF"))
+                st_flag = "SUBMITTED" if calc["is_complete"] else "DRAFT"
+                prefilled_logs.append({
+                    "period": period,
+                    "emp_id": emp_id,
+                    "emp_name": name,
+                    "rater_tier": tier_code,
+                    "rater_id": emp_id if tier_code == "SELF" else rater_nm,
+                    "rater_name": rater_nm,
+                    "status": st_flag,
+                    "raw_scores": tier_scores,
+                    "task_subtotal": calc["task_subtotal"],
+                    "att_subtotal": calc["att_subtotal"],
+                    "total_score": calc["total_score"],
+                    "feedback_category": fb_cat,
+                    "feedback_comment": fb_txt,
+                    "gm_rec_category": "",
+                    "gm_rec_reason": "",
+                })
+
+        gm_cat = str(ws["D35"].value or ws_f["D35"].value or "").strip()
+        gm_rsn = str(ws["H35"].value or ws_f["H35"].value or "").strip()
+        if gm_cat or gm_rsn:
+            prefilled_logs.append({
+                "period": period,
+                "emp_id": emp_id,
+                "emp_name": name,
+                "rater_tier": "GM_REC",
+                "rater_id": "GM",
+                "rater_name": "館長",
+                "status": "SUBMITTED",
+                "raw_scores": {},
+                "task_subtotal": None,
+                "att_subtotal": None,
+                "total_score": None,
+                "feedback_category": "",
+                "feedback_comment": "",
+                "gm_rec_category": gm_cat,
+                "gm_rec_reason": gm_rsn,
+            })
+
+    # 自動偵測不在 27 人受評名單內的總部主管（如 江佩如、許祥誌），建立專屬簽核代碼 HQ01, HQ02...
+    roster_names = {r["name"] for r in roster}
+    ext_mgrs = []
+    for r in roster:
+        for m in (r["l1_manager"], r["l2_manager"]):
+            if m and m != "-" and m not in roster_names and m not in ext_mgrs:
+                ext_mgrs.append(m)
+
+    hq_accounts = []
+    for i, m_name in enumerate(ext_mgrs, 1):
+        hq_accounts.append({
+            "login_id": f"HQ{i:02d}",
+            "name": m_name,
+            "pin_code": f"88{i:02d}",
+            "role_label": "總部評核主管",
+        })
+
+    return {
+        "period": detected_period or "2026下半年",
+        "period_range": detected_range or "2026/07/01 – 2026/12/31",
+        "cutoff_date": detected_cutoff or "2026-12-31",
+        "roster": sorted(roster, key=lambda x: x["seq"]),
+        "prefilled_logs": prefilled_logs,
+        "hq_accounts": hq_accounts,
+    }
+
+
+def _clean_excel_number(val: float | None):
+    if val is None:
+        return None
+    f = excel_round(val, 1)
+    return int(f) if float(f).is_integer() else f
+
+
+def export_filled_hr_workbook(
+    original_xlsx_bytes: bytes | None,
+    roster: list,
+    compiled_map: dict,
+    write_signatures: bool = True,
+) -> bytes:
+    """
+    將系統彙整之三層成績、評語與館長建議無損寫回原版人資 Excel (.xlsx) 黃底儲存格，
+    100% 保留原檔所有公式、保護格式、合併儲存格與『匯出』66 欄公式分頁。
+    若無原始二進位檔（極端備援），則自動生成結構化多頁籤對帳報表。
+    """
+    if not original_xlsx_bytes:
+        return _export_fallback_summary_workbook(roster, compiled_map)
+
+    wb = openpyxl.load_workbook(io.BytesIO(original_xlsx_bytes))
+    emp_by_sheet = {r["sheet_name"]: r for r in roster}
+    emp_by_id = {r["emp_id"]: r for r in roster}
+
+    for s_name in wb.sheetnames:
+        if s_name in ("填寫說明", "名單與進度", "匯出"):
+            continue
+        ws = wb[s_name]
+        emp = emp_by_sheet.get(s_name)
+        if not emp:
+            eid_cell = clean_emp_id(ws.cell(4, 2).value)
+            emp = emp_by_id.get(eid_cell)
+        if not emp:
+            continue
+
+        eid = emp["emp_id"]
+        st_rec = compiled_map.get(eid, {})
+        items_schema = emp.get("items_schema") or []
+
+        latest_date = ""
+        for tier_code in ("SELF", "L1", "L2"):
+            t_data = st_rec.get(tier_code) or {}
+            t_scores = t_data.get("raw_scores") or {}
+            sub_at = str(t_data.get("submitted_at") or "")[:10].replace("-", "/")
+            if sub_at > latest_date:
+                latest_date = sub_at
+
+            for it in items_schema:
+                coord = it["cells"][tier_code]
+                if tier_code == "SELF" and it["section"] == "bonus":
+                    ws[coord].value = None
+                    continue
+                val = parse_valid_score(t_scores.get(it["key"]))
+                ws[coord].value = _clean_excel_number(val)
+
+        if latest_date:
+            ws["D8"].value = latest_date
+
+        # 第一層與第二層主管反饋
+        l1_data = st_rec.get("L1") or {}
+        l2_data = st_rec.get("L2") or {}
+        ws["B31"].value = l1_data.get("feedback_category") or None
+        ws["D31"].value = l1_data.get("feedback_comment") or None
+        ws["B32"].value = l2_data.get("feedback_category") or None
+        ws["D32"].value = l2_data.get("feedback_comment") or None
+
+        # 館長調薪建議權
+        gm_data = st_rec.get("GM_REC") or {}
+        ws["D35"].value = gm_data.get("gm_rec_category") or None
+        ws["H35"].value = gm_data.get("gm_rec_reason") or None
+
+        # 選填：於第 39 列簽名格寫入電子簽核標記（不影響『匯出』分頁任何公式）
+        if write_signatures:
+            self_d = st_rec.get("SELF") or {}
+            if self_d.get("status") == "SUBMITTED":
+                d_str = str(self_d.get("submitted_at") or "")[:10]
+                ws["A39"].value = f"{emp['name']}（電子簽核 {d_str}）".strip()
+            if l1_data.get("status") == "SUBMITTED":
+                d_str = str(l1_data.get("submitted_at") or "")[:10]
+                ws["D39"].value = f"{emp['l1_manager']}（電子簽核 {d_str}）".strip()
+            if l2_data.get("status") == "SUBMITTED":
+                d_str = str(l2_data.get("submitted_at") or "")[:10]
+                ws["H39"].value = f"{emp['l2_manager']}（電子簽核 {d_str}）".strip()
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _export_fallback_summary_workbook(roster: list, compiled_map: dict) -> bytes:
+    """當無原版模版二進位時的結構化多頁籤備援匯出"""
+    rows = []
+    for emp in roster:
+        eid = emp["emp_id"]
+        c = compiled_map.get(eid, {})
+        s_tot = (c.get("SELF") or {}).get("total_score")
+        l1_tot = (c.get("L1") or {}).get("total_score")
+        l2_tot = (c.get("L2") or {}).get("total_score")
+        fin = compute_final_manager_summary(l1_tot, l2_tot, emp.get("l2_manager", ""))
+        rows.append({
+            "期別": emp["period"],
+            "序": emp["seq"],
+            "工號": eid,
+            "姓名": emp["name"],
+            "部門": emp["dept"],
+            "考核職位": emp["eval_role"],
+            "自評總分": s_tot,
+            "第一層主管": emp["l1_manager"],
+            "第一層總分": l1_tot,
+            "第二層主管": emp["l2_manager"],
+            "第二層總分": l2_tot,
+            "主管評分平均": fin["mgr_avg"],
+            "等第": fin["grade"],
+            "第一層反饋類別": (c.get("L1") or {}).get("feedback_category", ""),
+            "第一層具體事項": (c.get("L1") or {}).get("feedback_comment", ""),
+            "第二層反饋類別": (c.get("L2") or {}).get("feedback_category", ""),
+            "第二層具體事項": (c.get("L2") or {}).get("feedback_comment", ""),
+            "館長建議類別": (c.get("GM_REC") or {}).get("gm_rec_category", ""),
+            "館長建議說明": (c.get("GM_REC") or {}).get("gm_rec_reason", ""),
+        })
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        pd.DataFrame(rows).to_excel(writer, sheet_name="考核總覽彙整", index=False)
+    return buf.getvalue()
+
+
+# ==============================================================================
+# 3. Google Sheets 原生 gspread 連線與防覆蓋讀寫層
+# ==============================================================================
+def _get_station_gspread_spreadsheet():
+    """取得站前館 RTS_backup 試算表之原生 gspread Spreadsheet 物件"""
+    import gspread
+
+    cfg = st.secrets["connections"]["gsheets_station"]
+    sa_keys = [
+        "type", "project_id", "private_key_id", "private_key",
+        "client_email", "client_id", "auth_uri", "token_uri",
+        "auth_provider_x509_cert_url", "client_x509_cert_url",
+    ]
+    sa_info = {k: cfg[k] for k in sa_keys if k in cfg}
+    gc = gspread.service_account_from_dict(sa_info)
+    url = cfg.get(
+        "spreadsheet",
+        st.secrets.get(
+            "station_spreadsheet_url",
+            "https://docs.google.com/spreadsheets/d/190DAPuSoorfuQzLb1f8E-jAVCnmm6gXC7YrahxCL-VQ/edit",
+        ),
+    )
+    return gc.open_by_url(url)
+
+
+def _ensure_worksheet(sh, title: str, headers: list, rows: int = 500):
+    """確保目標工作表存在且第一列具備標準欄位表頭"""
+    try:
+        ws = sh.worksheet(title)
+        first_row = ws.row_values(1)
+        if not first_row:
+            ws.update(values=[headers], range_name="A1")
+        return ws
+    except Exception as e:
+        if "not found" in str(e).lower() or "WorksheetNotFound" in type(e).__name__:
+            ws = sh.add_worksheet(title=title, rows=rows, cols=max(len(headers) + 2, 20))
+            ws.update(values=[headers], range_name="A1")
+            return ws
+        raise
+
+
+def _compress_xlsx_to_chunks(xlsx_bytes: bytes | None, chunk_size: int = 40000) -> list[str]:
+    """將原版 .xlsx 以 zlib 壓縮轉為 Base64 並自動切分為 <=40,000 字元動態區塊陣列（無數量上限、零截斷）"""
+    if not xlsx_bytes:
+        return []
+    comp = zlib.compress(xlsx_bytes, level=9)
+    b64 = base64.b64encode(comp).decode("ascii")
+    return [b64[i: i + chunk_size] for i in range(0, len(b64), chunk_size)]
+
+
+def _decompress_chunks_to_xlsx(chunks: list[str], period: str = "") -> bytes | None:
+    """從雲端儲存格區塊（或本地快取備份）還原原版 .xlsx 二進位檔"""
+    joined = "".join(str(c or "").strip() for c in chunks)
+    if joined:
+        try:
+            comp = base64.b64decode(joined.encode("ascii"))
+            return zlib.decompress(comp)
+        except Exception:
+            pass
+    if period:
+        safe_p = re.sub(r'[\\/:*?"<>|]', "_", period)
+        local_p = os.path.join(LOCAL_CACHE_DIR, f"{safe_p}_template.xlsx")
+        if os.path.exists(local_p):
+            try:
+                with open(local_p, "rb") as f:
+                    return f.read()
+            except Exception:
+                pass
+    return None
+
+
+def clear_eval_caches():
+    """清除考核模組讀取快取，確保寫入後前端立即呈現最新狀態"""
+    load_eval_periods_meta.clear()
+    load_eval_roster.clear()
+    load_eval_logs.clear()
+    load_eval_archive.clear()
+
+
+@st.cache_data(ttl=300)
+def load_eval_periods_meta() -> list[dict]:
+    """讀取所有已建檔考核期別設定（支援任意長度之動態 Excel 壓縮區塊列）"""
+    try:
+        sh = _get_station_gspread_spreadsheet()
+        ws = _ensure_worksheet(sh, WS_META, META_COLS, rows=50)
+        all_vals = ws.get_all_values()
+        if len(all_vals) <= 1:
+            return []
+        out = []
+        for row in all_vals[1:]:
+            if not any(row):
+                continue
+            p = str(row[0] if len(row) > 0 else "").strip()
+            if not p:
+                continue
+            hq_raw = str(row[5] if len(row) > 5 and row[5] else "[]")
+            try:
+                hq_acc = json.loads(hq_raw)
+            except Exception:
+                hq_acc = []
+            chunks = [c for c in row[7:] if str(c).strip()] if len(row) > 7 else []
+            out.append({
+                "period": p,
+                "period_range": str(row[1] if len(row) > 1 else ""),
+                "cutoff_date": str(row[2] if len(row) > 2 else ""),
+                "blind_self_first": str(row[3] if len(row) > 3 else "TRUE").upper() != "FALSE",
+                "is_locked": str(row[4] if len(row) > 4 else "FALSE").upper() == "TRUE",
+                "hq_accounts": hq_acc,
+                "updated_at": str(row[6] if len(row) > 6 else ""),
+                "_chunks": chunks,
+            })
+        return out
+    except Exception:
+        return []
+
+
+@st.cache_data(ttl=300)
+def load_eval_roster(period: str) -> list[dict]:
+    """讀取指定期別之受評人題庫與權重設定"""
+    if not period:
+        return []
+    try:
+        sh = _get_station_gspread_spreadsheet()
+        ws = _ensure_worksheet(sh, WS_ROSTER, ROSTER_COLS, rows=300)
+        records = ws.get_all_records()
+        out = []
+        for r in records:
+            if str(r.get("period", "")).strip() != str(period).strip():
+                continue
+            eid = clean_emp_id(r.get("emp_id", ""))
+            if not eid:
+                continue
+            try:
+                schema = json.loads(str(r.get("items_schema_json", "[]")))
+            except Exception:
+                schema = []
+            pin_raw = str(r.get("pin_code", "")).strip()
+            if pin_raw.isdigit() and len(pin_raw) < 4:
+                pin_raw = pin_raw.zfill(4)
+            out.append({
+                "period": str(r.get("period", "")).strip(),
+                "seq": int(float(r.get("seq", 0) or 0)),
+                "sheet_name": str(r.get("sheet_name", "")).strip(),
+                "emp_id": eid,
+                "name": str(r.get("name", "")).strip(),
+                "dept": str(r.get("dept", "")).strip(),
+                "dept_short": str(r.get("dept_short", "")).strip() or normalize_dept_short(r.get("dept", "")),
+                "title": str(r.get("title", "")).strip(),
+                "eval_role": str(r.get("eval_role", "")).strip(),
+                "hire_date": str(r.get("hire_date", "")).strip(),
+                "l1_manager": str(r.get("l1_manager", "")).strip(),
+                "l2_manager": str(r.get("l2_manager", "")).strip(),
+                "pin_code": pin_raw or _derive_default_pin(r.get("hire_date", ""), eid),
+                "items_schema": schema,
+            })
+        return sorted(out, key=lambda x: x["seq"])
+    except Exception:
+        return []
+
+
+@st.cache_data(ttl=60)
+def load_eval_logs(period: str = "") -> list[dict]:
+    """讀取評核事件日誌（短快取 60 秒；寫入動作會主動呼叫 clear_eval_caches() 即時刷新）"""
+    try:
+        sh = _get_station_gspread_spreadsheet()
+        ws = _ensure_worksheet(sh, WS_LOG, LOG_COLS, rows=2000)
+        all_vals = ws.get_all_values()
+        if len(all_vals) <= 1:
+            return []
+        headers = [str(h).strip() for h in all_vals[0]]
+        out = []
+        for row in all_vals[1:]:
+            if not any(row):
+                continue
+            rec = {headers[i]: (row[i] if i < len(row) else "") for i in range(len(headers))}
+            p = str(rec.get("period", "")).strip()
+            if period and p != str(period).strip():
+                continue
+            try:
+                scores = json.loads(rec.get("raw_scores_json", "{}") or "{}")
+            except Exception:
+                scores = {}
+
+            def _to_f(v):
+                try:
+                    return float(v) if str(v).strip() != "" else None
+                except Exception:
+                    return None
+
+            out.append({
+                "log_id": str(rec.get("log_id", "")),
+                "submitted_at": str(rec.get("submitted_at", "")),
+                "period": p,
+                "emp_id": clean_emp_id(rec.get("emp_id", "")),
+                "emp_name": str(rec.get("emp_name", "")).strip(),
+                "rater_tier": str(rec.get("rater_tier", "")).strip(),
+                "rater_id": clean_emp_id(rec.get("rater_id", "")),
+                "rater_name": str(rec.get("rater_name", "")).strip(),
+                "status": str(rec.get("status", "")).strip(),
+                "raw_scores": scores,
+                "task_subtotal": _to_f(rec.get("task_subtotal")),
+                "att_subtotal": _to_f(rec.get("att_subtotal")),
+                "total_score": _to_f(rec.get("total_score")),
+                "feedback_category": str(rec.get("feedback_category", "")).strip(),
+                "feedback_comment": str(rec.get("feedback_comment", "")).strip(),
+                "gm_rec_category": str(rec.get("gm_rec_category", "")).strip(),
+                "gm_rec_reason": str(rec.get("gm_rec_reason", "")).strip(),
+            })
+        return out
+    except Exception:
+        return []
+
+
+@st.cache_data(ttl=300)
+def load_eval_archive() -> pd.DataFrame:
+    """讀取歷年已核定歸檔之績效考核總表（供跨期個人成長曲線與檔案櫃調閱）"""
+    try:
+        sh = _get_station_gspread_spreadsheet()
+        ws = _ensure_worksheet(sh, WS_ARCHIVE, ARCHIVE_COLS, rows=500)
+        records = ws.get_all_records()
+        if not records:
+            return pd.DataFrame(columns=ARCHIVE_COLS)
+        df = pd.DataFrame(records)
+        if "emp_id" in df.columns:
+            df["emp_id"] = df["emp_id"].apply(clean_emp_id)
+            df = df[df["emp_id"] != ""].copy()
+        for num_c in ("self_total", "l1_total", "l2_total", "final_mgr_avg", "self_mgr_gap"):
+            if num_c in df.columns:
+                df[num_c] = pd.to_numeric(df[num_c], errors="coerce")
+        return df
+    except Exception:
+        return pd.DataFrame(columns=ARCHIVE_COLS)
+
+
+def compile_period_state(roster: list[dict], logs: list[dict]) -> dict:
+    """
+    將 Append-Only 日誌依 (emp_id, rater_tier) 摺疊為每位受評人的最新有效狀態。
+    若最新狀態為 UNLOCKED，保留先前填寫的分數與評語但將狀態降為 DRAFT 供重新編輯。
+    """
+    compiled = {r["emp_id"]: {} for r in roster}
+    schema_by_eid = {r["emp_id"]: r.get("items_schema", []) for r in roster}
+
+    # 依時間排序（由舊到新覆疊）
+    sorted_logs = sorted(logs, key=lambda x: str(x.get("submitted_at", "")))
+    for lg in sorted_logs:
+        eid = lg["emp_id"]
+        tier = lg["rater_tier"]
+        if eid not in compiled:
+            compiled[eid] = {}
+        prev = compiled[eid].get(tier, {})
+
+        if lg["status"] == "UNLOCKED":
+            # 退回重填：保留前次填寫內容，僅解除 SUBMITTED 鎖定
+            if prev:
+                prev_copy = dict(prev)
+                prev_copy["status"] = "DRAFT"
+                prev_copy["unlocked_at"] = lg["submitted_at"]
+                compiled[eid][tier] = prev_copy
+            continue
+
+        raw_sc = lg.get("raw_scores") or prev.get("raw_scores") or {}
+        schema = schema_by_eid.get(eid)
+        if schema and tier in ("SELF", "L1", "L2"):
+            calc = calculate_tier_scores(schema, raw_sc, allow_bonus=(tier != "SELF"))
+            t_sub = calc["task_subtotal"]
+            a_sub = calc["att_subtotal"]
+            tot = calc["total_score"]
+            req_done = calc["req_filled"]
+            req_tot = calc["req_total"]
+            item_w = calc["item_weighted"]
+        else:
+            t_sub = lg.get("task_subtotal")
+            a_sub = lg.get("att_subtotal")
+            tot = lg.get("total_score")
+            req_done = len(raw_sc)
+            req_tot = 14
+            item_w = {}
+
+        compiled[eid][tier] = {
+            "status": lg["status"],
+            "submitted_at": lg["submitted_at"],
+            "rater_id": lg["rater_id"],
+            "rater_name": lg["rater_name"],
+            "raw_scores": raw_sc,
+            "task_subtotal": t_sub,
+            "att_subtotal": a_sub,
+            "total_score": tot,
+            "req_filled": req_done,
+            "req_total": req_tot,
+            "item_weighted": item_w,
+            "feedback_category": lg.get("feedback_category", ""),
+            "feedback_comment": lg.get("feedback_comment", ""),
+            "gm_rec_category": lg.get("gm_rec_category", ""),
+            "gm_rec_reason": lg.get("gm_rec_reason", ""),
+        }
+    return compiled
+
+
+def build_period_analytics_df(roster: list[dict], compiled_map: dict) -> pd.DataFrame:
+    """將當期名單與評核狀態轉為結構化統計 DataFrame，供管理後台圖表、催繳與獎金串接使用"""
+    rows = []
+    for emp in roster:
+        eid = emp["emp_id"]
+        c = compiled_map.get(eid, {})
+        s_d = c.get("SELF") or {}
+        l1_d = c.get("L1") or {}
+        l2_d = c.get("L2") or {}
+        gm_d = c.get("GM_REC") or {}
+
+        s_ok = s_d.get("status") == "SUBMITTED"
+        l1_ok = l1_d.get("status") == "SUBMITTED"
+        l2_req = bool(emp["l2_manager"] and emp["l2_manager"] != "-")
+        l2_ok = (l2_d.get("status") == "SUBMITTED") or (not l2_req)
+
+        s_tot = s_d.get("total_score")
+        l1_tot = l1_d.get("total_score")
+        l2_tot = l2_d.get("total_score")
+        fin = compute_final_manager_summary(l1_tot, l2_tot, emp["l2_manager"])
+        mgr_avg = fin["mgr_avg"]
+        gap = excel_round(s_tot - mgr_avg, 1) if (s_tot is not None and mgr_avg is not None) else None
+
+        if s_ok and l1_ok and l2_ok:
+            stage = "🟢 已完評"
+        elif s_ok and l1_ok:
+            stage = "🔵 待二層複評"
+        elif s_ok:
+            stage = "🟠 待一層初評"
+        elif any(x.get("raw_scores") for x in (s_d, l1_d, l2_d)):
+            stage = "🟡 填寫草稿中"
+        else:
+            stage = "⚪ 自評未交"
+
+        rows.append({
+            "seq": emp["seq"],
+            "emp_id": eid,
+            "name": emp["name"],
+            "dept": emp["dept"],
+            "dept_short": emp["dept_short"],
+            "title": emp["title"],
+            "eval_role": emp["eval_role"],
+            "hire_date": emp["hire_date"],
+            "pin_code": emp["pin_code"],
+            "l1_manager": emp["l1_manager"],
+            "l2_manager": emp["l2_manager"],
+            "stage": stage,
+            "self_status": "已送出" if s_ok else ("草稿" if s_d.get("raw_scores") else "未填"),
+            "l1_status": "已送出" if l1_ok else ("草稿" if l1_d.get("raw_scores") else "未填"),
+            "l2_status": ("免評" if not l2_req else ("已送出" if l2_d.get("status") == "SUBMITTED" else ("草稿" if l2_d.get("raw_scores") else "未填"))),
+            "self_total": s_tot,
+            "l1_total": l1_tot,
+            "l2_total": l2_tot,
+            "mgr_avg": mgr_avg,
+            "is_final": fin["is_final"],
+            "grade": fin["grade"],
+            "self_mgr_gap": gap,
+            "l1_feedback_cat": l1_d.get("feedback_category", ""),
+            "l1_feedback_text": l1_d.get("feedback_comment", ""),
+            "l2_feedback_cat": l2_d.get("feedback_category", ""),
+            "l2_feedback_text": l2_d.get("feedback_comment", ""),
+            "gm_rec_cat": gm_d.get("gm_rec_category", ""),
+            "gm_rec_reason": gm_d.get("gm_rec_reason", ""),
+        })
+    return pd.DataFrame(rows)
+
+
+# ==============================================================================
+# 4. 原子寫入動作 API（供前端填報頁與管理後台呼叫）
+# ==============================================================================
+def append_eval_submission(
+    period: str,
+    emp_id: str,
+    emp_name: str,
+    rater_tier: str,
+    rater_id: str,
+    rater_name: str,
+    status: str,
+    raw_scores: dict | None = None,
+    items_schema: list | None = None,
+    feedback_category: str = "",
+    feedback_comment: str = "",
+    gm_rec_category: str = "",
+    gm_rec_reason: str = "",
+) -> tuple[bool, str]:
+    """
+    核心防覆蓋寫入函數：以 gspread ws.append_row() 原子追加單筆評核紀錄。
+    即使 20 位同仁同一秒按下送出，Google API 亦保證依序追加、絕不互洗資料。
+    """
+    try:
+        sh = _get_station_gspread_spreadsheet()
+        ws = _ensure_worksheet(sh, WS_LOG, LOG_COLS, rows=2000)
+
+        raw_scores = raw_scores or {}
+        t_sub, a_sub, tot = "", "", ""
+        if items_schema and rater_tier in ("SELF", "L1", "L2") and status != "UNLOCKED":
+            calc = calculate_tier_scores(items_schema, raw_scores, allow_bonus=(rater_tier != "SELF"))
+            t_sub = calc["task_subtotal"] if calc["task_subtotal"] is not None else ""
+            a_sub = calc["att_subtotal"] if calc["att_subtotal"] is not None else ""
+            tot = calc["total_score"] if calc["total_score"] is not None else ""
+
+        now_tw = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
+        row_vals = [
+            str(uuid.uuid4())[:8],
+            now_tw,
+            str(period).strip(),
+            clean_emp_id(emp_id),
+            str(emp_name).strip(),
+            str(rater_tier).strip(),
+            clean_emp_id(rater_id),
+            str(rater_name).strip(),
+            str(status).strip(),
+            json.dumps(raw_scores, ensure_ascii=False),
+            t_sub,
+            a_sub,
+            tot,
+            str(feedback_category or "").strip(),
+            str(feedback_comment or "").strip(),
+            str(gm_rec_category or "").strip(),
+            str(gm_rec_reason or "").strip(),
+        ]
+        ws.append_row(row_vals, value_input_option="RAW")
+        clear_eval_caches()
+        return True, now_tw
+    except Exception as e:
+        return False, str(e)
+
+
+def initialize_or_import_period_from_xlsx(
+    xlsx_bytes: bytes,
+    override_period: str = "",
+    blind_self_first: bool = True,
+    import_prefilled_scores: bool = True,
+    only_import_missing_or_newer: bool = True,
+) -> tuple[bool, str, dict]:
+    """
+    由館長上傳總部人資 .xlsx：
+    1. 建立或更新該期別設定 (eval_period_meta) 與壓縮原檔二進位。
+    2. 儲存 27 位同仁個人題庫與預設 PIN（若該期已有自訂 PIN 則自動保留原 PIN 不覆蓋）。
+    3. 若檔案內已填有分數（如總部主管填回二層分數，或匯入歷史學期總表），自動差額追加寫入 eval_submissions_log。
+    """
+    try:
+        parsed = parse_hr_eval_workbook(xlsx_bytes)
+        period = str(override_period or parsed["period"]).strip()
+        roster = parsed["roster"]
+        for r in roster:
+            r["period"] = period
+
+        # 本地快取備份一份原版 .xlsx
+        os.makedirs(LOCAL_CACHE_DIR, exist_ok=True)
+        safe_p = re.sub(r'[\\/:*?"<>|]', "_", period)
+        with open(os.path.join(LOCAL_CACHE_DIR, f"{safe_p}_template.xlsx"), "wb") as f:
+            f.write(xlsx_bytes)
+
+        sh = _get_station_gspread_spreadsheet()
+        ws_meta = _ensure_worksheet(sh, WS_META, META_COLS, rows=50)
+        ws_ros = _ensure_worksheet(sh, WS_ROSTER, ROSTER_COLS, rows=400)
+        ws_log = _ensure_worksheet(sh, WS_LOG, LOG_COLS, rows=2000)
+
+        now_tw = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
+        chunks = _compress_xlsx_to_chunks(xlsx_bytes)
+
+        # 1. 更新 Meta（保留既有 HQ 帳號 PIN 若已存在，並動態擴充欄位容納全部壓縮區塊）
+        meta_rows = ws_meta.get_all_values()
+        existing_hq = None
+        existing_locked = "FALSE"
+        keep_meta_rows = []
+        for mr in meta_rows[1:]:
+            if not any(mr):
+                continue
+            if str(mr[0]).strip() == period:
+                existing_locked = mr[4] if len(mr) > 4 else "FALSE"
+                if len(mr) > 5 and mr[5]:
+                    try:
+                        existing_hq = json.loads(mr[5])
+                    except Exception:
+                        existing_hq = None
+            else:
+                keep_meta_rows.append(list(mr))
+
+        hq_accounts = existing_hq if existing_hq else parsed["hq_accounts"]
+        new_meta_row = [
+            period,
+            parsed["period_range"],
+            parsed["cutoff_date"],
+            "TRUE" if blind_self_first else "FALSE",
+            existing_locked,
+            json.dumps(hq_accounts, ensure_ascii=False),
+            now_tw,
+        ] + chunks
+        keep_meta_rows.append(new_meta_row)
+
+        max_cols = max([len(META_COLS)] + [len(r) for r in keep_meta_rows])
+        if ws_meta.col_count < max_cols + 1:
+            ws_meta.resize(rows=max(ws_meta.row_count, 50), cols=max_cols + 2)
+        header_row = META_COLS[:7] + [f"xlsx_b64_{i}" for i in range(1, max_cols - 6)]
+        final_meta_matrix = [header_row] + [r + [""] * (max_cols - len(r)) for r in keep_meta_rows]
+        ws_meta.clear()
+        ws_meta.update(values=final_meta_matrix, range_name="A1", value_input_option="RAW")
+
+        # 2. 更新 Roster（保留既有員工自訂 PIN 碼）
+        ros_rows = ws_ros.get_all_values()
+        existing_pins = {}
+        keep_ros_rows = [ROSTER_COLS]
+        for rr in ros_rows[1:]:
+            if not any(rr):
+                continue
+            if str(rr[0]).strip() == period:
+                eid_old = clean_emp_id(rr[3] if len(rr) > 3 else "")
+                pin_old = str(rr[12] if len(rr) > 12 else "").strip()
+                if eid_old and pin_old:
+                    existing_pins[eid_old] = pin_old
+            else:
+                keep_ros_rows.append(rr[:len(ROSTER_COLS)] + [""] * max(0, len(ROSTER_COLS) - len(rr)))
+
+        for r in roster:
+            eid = r["emp_id"]
+            pin_final = existing_pins.get(eid) or r["pin_code"]
+            r["pin_code"] = pin_final
+            keep_ros_rows.append([
+                period,
+                r["seq"],
+                r["sheet_name"],
+                eid,
+                r["name"],
+                r["dept"],
+                r["dept_short"],
+                r["title"],
+                r["eval_role"],
+                r["hire_date"],
+                r["l1_manager"],
+                r["l2_manager"],
+                pin_final,
+                json.dumps(r["items_schema"], ensure_ascii=False),
+            ])
+        ws_ros.clear()
+        ws_ros.update(values=keep_ros_rows, range_name="A1", value_input_option="RAW")
+
+        # 3. 差額匯入 Excel 內已填寫的分數與評語（如總部填回二層成績、或歷史考核匯入）
+        imported_cnt = 0
+        if import_prefilled_scores and parsed["prefilled_logs"]:
+            existing_logs = load_eval_logs(period)
+            comp_now = compile_period_state(roster, existing_logs)
+            batch_to_append = []
+
+            for pl in parsed["prefilled_logs"]:
+                eid = pl["emp_id"]
+                tier = pl["rater_tier"]
+                cur_tier = (comp_now.get(eid) or {}).get(tier) or {}
+
+                # 若設定僅吸回缺漏或有變動之層級，避免重複塞入相同紀錄
+                if only_import_missing_or_newer and cur_tier.get("status") == "SUBMITTED":
+                    if (
+                        cur_tier.get("raw_scores") == pl["raw_scores"]
+                        and cur_tier.get("feedback_category", "") == pl["feedback_category"]
+                        and cur_tier.get("feedback_comment", "") == pl["feedback_comment"]
+                        and cur_tier.get("gm_rec_category", "") == pl["gm_rec_category"]
+                        and cur_tier.get("gm_rec_reason", "") == pl["gm_rec_reason"]
+                    ):
+                        continue
+
+                batch_to_append.append([
+                    str(uuid.uuid4())[:8],
+                    now_tw,
+                    period,
+                    eid,
+                    pl["emp_name"],
+                    tier,
+                    clean_emp_id(pl["rater_id"]),
+                    pl["rater_name"],
+                    pl["status"],
+                    json.dumps(pl["raw_scores"], ensure_ascii=False),
+                    pl["task_subtotal"] if pl["task_subtotal"] is not None else "",
+                    pl["att_subtotal"] if pl["att_subtotal"] is not None else "",
+                    pl["total_score"] if pl["total_score"] is not None else "",
+                    pl["feedback_category"],
+                    pl["feedback_comment"],
+                    pl["gm_rec_category"],
+                    pl["gm_rec_reason"],
+                ])
+
+            if batch_to_append:
+                ws_log.append_rows(batch_to_append, value_input_option="RAW")
+                imported_cnt = len(batch_to_append)
+
+        clear_eval_caches()
+        summary = {
+            "period": period,
+            "roster_count": len(roster),
+            "imported_logs_count": imported_cnt,
+            "hq_accounts": hq_accounts,
+        }
+        return True, f"成功建立/更新「{period}」考核名單（共 {len(roster)} 人，自動吸回 {imported_cnt} 筆既有評核紀錄）", summary
+    except Exception as e:
+        return False, f"匯入失敗：{e}", {}
+
+
+def update_period_settings(
+    period: str,
+    blind_self_first: bool | None = None,
+    is_locked: bool | None = None,
+    pin_updates: dict | None = None,
+    hq_accounts: list | None = None,
+) -> tuple[bool, str]:
+    """更新期別全域規則（盲評順序開關、鎖定結算開關、員工或總部主管 PIN 碼調整）"""
+    try:
+        sh = _get_station_gspread_spreadsheet()
+        now_tw = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
+
+        if blind_self_first is not None or is_locked is not None or hq_accounts is not None:
+            ws_meta = _ensure_worksheet(sh, WS_META, META_COLS, rows=50)
+            m_vals = ws_meta.get_all_values()
+            for r_idx in range(1, len(m_vals)):
+                row = m_vals[r_idx]
+                if row and str(row[0]).strip() == str(period).strip():
+                    while len(row) < len(META_COLS):
+                        row.append("")
+                    if blind_self_first is not None:
+                        row[3] = "TRUE" if blind_self_first else "FALSE"
+                    if is_locked is not None:
+                        row[4] = "TRUE" if is_locked else "FALSE"
+                    if hq_accounts is not None:
+                        row[5] = json.dumps(hq_accounts, ensure_ascii=False)
+                    row[6] = now_tw
+                    ws_meta.update(values=[row[:7]], range_name=f"A{r_idx + 1}:G{r_idx + 1}", value_input_option="RAW")
+                    break
+
+        if pin_updates:
+            ws_ros = _ensure_worksheet(sh, WS_ROSTER, ROSTER_COLS, rows=400)
+            r_vals = ws_ros.get_all_values()
+            changed = False
+            for r_idx in range(1, len(r_vals)):
+                row = r_vals[r_idx]
+                if len(row) >= 13 and str(row[0]).strip() == str(period).strip():
+                    eid = clean_emp_id(row[3])
+                    if eid in pin_updates:
+                        new_pin = str(pin_updates[eid]).strip()
+                        if new_pin and row[12] != new_pin:
+                            row[12] = new_pin
+                            changed = True
+            if changed:
+                ws_ros.update(values=r_vals, range_name="A1", value_input_option="RAW")
+
+        clear_eval_caches()
+        return True, "設定已成功更新"
+    except Exception as e:
+        return False, str(e)
+
+
+def archive_period_results(period: str, analytics_df: pd.DataFrame, lock_period: bool = True) -> tuple[bool, str]:
+    """將當期成績正式寫入 eval_final_archive 歷年檔案櫃（支援跨年度對比），並可同時鎖定當期填報"""
+    try:
+        sh = _get_station_gspread_spreadsheet()
+        ws_arc = _ensure_worksheet(sh, WS_ARCHIVE, ARCHIVE_COLS, rows=600)
+        all_vals = ws_arc.get_all_values()
+        keep_rows = [ARCHIVE_COLS]
+        for r in all_vals[1:]:
+            if not any(r):
+                continue
+            if str(r[0]).strip() != str(period).strip():
+                keep_rows.append(r[:len(ARCHIVE_COLS)] + [""] * max(0, len(ARCHIVE_COLS) - len(r)))
+
+        now_tw = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
+        for _, row in analytics_df.iterrows():
+            def _clean_v(v):
+                return "" if pd.isna(v) or v is None else v
+
+            keep_rows.append([
+                period,
+                clean_emp_id(row["emp_id"]),
+                row["name"],
+                row["dept_short"],
+                row["title"],
+                row["eval_role"],
+                row["hire_date"],
+                row["l1_manager"],
+                row["l2_manager"],
+                _clean_v(row["self_total"]),
+                _clean_v(row["l1_total"]),
+                _clean_v(row["l2_total"]),
+                _clean_v(row["mgr_avg"]),
+                row["grade"],
+                _clean_v(row["self_mgr_gap"]),
+                row["l1_feedback_cat"],
+                row["l1_feedback_text"],
+                row["l2_feedback_cat"],
+                row["l2_feedback_text"],
+                row["gm_rec_cat"],
+                row["gm_rec_reason"],
+                now_tw,
+            ])
+
+        ws_arc.clear()
+        ws_arc.update(values=keep_rows, range_name="A1", value_input_option="RAW")
+
+        if lock_period:
+            update_period_settings(period, is_locked=True)
+        else:
+            clear_eval_caches()
+
+        return True, f"已將「{period}」共 {len(analytics_df)} 筆考核紀錄永久歸檔至歷年人事檔案櫃！"
+    except Exception as e:
+        return False, f"歸檔失敗：{e}"
+
+
+def get_original_xlsx_for_period(period: str) -> bytes | None:
+    metas = load_eval_periods_meta()
+    for m in metas:
+        if m["period"] == period:
+            return _decompress_chunks_to_xlsx(m.get("_chunks", []), period=period)
+    return _decompress_chunks_to_xlsx([], period=period)
+
+
+def sync_eval_to_bonus_config(
+    analytics_df: pd.DataFrame,
+    employees_df: pd.DataFrame,
+    cutoff_date: datetime.date,
+    min_tenure_days: int = 180,
+    exclude_names: tuple = ("余冠傑",),
+) -> tuple[bool, str, pd.DataFrame]:
+    """
+    將考核中樞核定（或預估）分數一鍵同步至 Google Sheets `bonus_config` 頁籤，
+    雙向對齊工號與姓名，自動過濾未滿 180 天年資與排除名單，無縫銜接『💰 獎金發放與試算系統』。
+    """
+    try:
+        if analytics_df.empty:
+            return False, "目前無考核成績可供同步。", pd.DataFrame()
+
+        # 建立現有 employees 表的姓名 -> employee_id 對照（防止兩表工號格式差異）
+        emp_name_to_id = {}
+        emp_valid_ids = set()
+        if employees_df is not None and not employees_df.empty and "employee_id" in employees_df.columns:
+            for _, er in employees_df.iterrows():
+                eid_e = clean_emp_id(er.get("employee_id", ""))
+                nm_e = str(er.get("name", "")).strip()
+                if eid_e:
+                    emp_valid_ids.add(eid_e)
+                if nm_e and eid_e:
+                    emp_name_to_id[nm_e] = eid_e
+
+        out_rows = []
+        skipped_info = []
+        cutoff_ts = pd.to_datetime(cutoff_date)
+
+        for _, r in analytics_df.iterrows():
+            nm = str(r["name"]).strip()
+            eid = clean_emp_id(r["emp_id"])
+            if nm in exclude_names:
+                skipped_info.append(f"{nm}（管理職排除）")
+                continue
+
+            # 檢查年資 180 天門檻
+            hd_dt = pd.to_datetime(r.get("hire_date", ""), errors="coerce")
+            if pd.notna(hd_dt):
+                t_days = (cutoff_ts - hd_dt).days
+                if t_days < min_tenure_days:
+                    skipped_info.append(f"{nm}（年資 {t_days} 天未滿 {min_tenure_days} 天）")
+                    continue
+
+            # 對齊 employees 表中的 employee_id
+            mapped_eid = eid if (not emp_valid_ids or eid in emp_valid_ids) else emp_name_to_id.get(nm, eid)
+            score = r["mgr_avg"] if pd.notna(r["mgr_avg"]) and r["mgr_avg"] is not None else 80.0
+
+            out_rows.append({
+                "employee_id": str(mapped_eid),
+                "name": nm,
+                "perf_score": excel_round(score, 1),
+            })
+
+        save_df = pd.DataFrame(out_rows)
+        sh = _get_station_gspread_spreadsheet()
+        ws_b = _ensure_worksheet(sh, "bonus_config", ["employee_id", "name", "perf_score"], rows=150)
+        ws_b.clear()
+        payload = [["employee_id", "name", "perf_score"]] + save_df.values.tolist()
+        ws_b.update(values=payload, range_name="A1", value_input_option="RAW")
+
+        skip_msg = f"（自動排除未達門檻／管理職：{', '.join(skipped_info)}）" if skipped_info else ""
+        return True, f"成功同步 {len(save_df)} 位合格同仁考核分數至獎金試算池！{skip_msg}", save_df
+    except Exception as e:
+        return False, f"同步至 bonus_config 失敗：{e}", pd.DataFrame()

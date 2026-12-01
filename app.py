@@ -1238,11 +1238,13 @@ def fetch_upcoming_holidays(start_date, days=30):
     return result
 
 
-# 偵測行動版參數 (?view=mobile)
+# 偵測行動版參數 (?view=mobile) 與隔離式電子考核專區 (?mode=eval)
 try:
     _qp_view = str(st.query_params.get("view", "")).strip().lower()
+    _qp_mode = str(st.query_params.get("mode", "")).strip().lower()
 except Exception:
     _qp_view = ""
+    _qp_mode = ""
 if "ui_mode" not in st.session_state:
     st.session_state["ui_mode"] = "mobile" if _qp_view == "mobile" else "desktop"
 elif _qp_view == "mobile":
@@ -1250,10 +1252,16 @@ elif _qp_view == "mobile":
 
 # 設定頁面資訊
 st.set_page_config(
-    page_title="路徒Plus行旅站前館營運日誌",
+    page_title="路徒Plus行旅站前館｜員工績效考核" if _qp_mode == "eval" else "路徒Plus行旅站前館營運日誌",
     layout="wide",
-    initial_sidebar_state="collapsed" if st.session_state.get("ui_mode") == "mobile" else "auto",
+    initial_sidebar_state="collapsed" if (st.session_state.get("ui_mode") == "mobile" or _qp_mode == "eval") else "auto",
 )
+
+# 隔離式電子考核入口（於管理員密碼鎖前攔截，徹底隔離營運與薪資機密）
+if _qp_mode == "eval":
+    from hr_eval_portal import render_eval_portal
+    render_eval_portal()
+    st.stop()
 
 password_station = st.secrets.get("admin_password", "roaders123")
 password_theme = st.secrets.get("theme_password", "theme456")
@@ -9559,8 +9567,12 @@ if current_hotel != "採購":
         if current_hotel == "主題館":
             _render_theme_unavailable_notice(
                 '👥 人事概況',
-                '統整各部門人員編制、薪資結構與績效獎金分配機制，支援人力成本佔比評估與達標激勵試算。',
-                ['部門別人力配置、薪資結構分布與員工年資統計總覽', '依據營收目標達成率與個人績效權重，自動化動態試算月度團隊與個人獎金', '產出可稽核之獎金歷史發放紀錄與一鍵匯出簽收明細表'],
+                '統整各部門人員編制、薪資結構、線上電子績效考核與獎金分配機制，支援人才培育分析與達標激勵試算。',
+                [
+                    '部門別人力配置、薪資結構分布與員工年資統計總覽',
+                    '手機隔離式同仁自評與一二層主管線上簽核、認知落差四象限雷達與歷年考核檔案櫃',
+                    '考核核定分數一鍵連動純點數獎金池試算，並無損回填總部人資原版 Excel 報表',
+                ],
             )
         else:
 
@@ -9616,141 +9628,151 @@ if current_hotel != "採購":
                 except:
                     pass
 
-            # -- UI: 新增員工區 --
-            with st.expander("➕ 新增新進員工資訊", expanded=False):
-                with st.form("add_employee_form", clear_on_submit=True):
-                    col1, col2, col3 = st.columns(3)
-                    new_id = col1.text_input("員工編號 (必填)")
-                    new_name = col2.text_input("姓名 (必填)")
-                    import datetime
-                    new_start_date = col3.date_input("到職日", value=datetime.date.today())
-
-                    col4, col5, col6 = st.columns(3)
-                    new_dept = col4.selectbox(
-                        "所屬部門", ["路徒Plus行旅站前館", "櫃檯", "房務", "工務", "The Peak"])
-                    new_pos = col5.text_input("職位")
-                    new_salary = col6.number_input("薪資", min_value=0, step=1000)
-
-                    submit_btn = st.form_submit_button("✅ 確認新增")
-                    if submit_btn:
-                        if not new_id or not new_name:
-                            st.error("❌ 請填寫員工編號與姓名！")
-                        else:
-                            res = add_employee(
-                                new_id, new_name, new_dept, new_pos, new_salary, new_start_date)
-                            if res == True:
-                                st.success(f"✅ 成功新增員工：{new_name}")
-                                st.rerun()
-                            elif res == "ID_EXISTS":
-                                st.error("❌ 員工編號已存在，請檢查是否重覆。")
-                            else:
-                                st.error(f"❌ 新增失敗：{res}")
-
-            st.divider()
-
-            # -- UI: 員工列表與排序 --
+            # 先取得並清理全館員工名單（供編制、考核對帳與獎金試算共用）
             df_emp = get_all_employees()
-
-            # 過濾掉空白的資料列 (如 Google Sheets 常見的結尾空白行)
             if not df_emp.empty and 'employee_id' in df_emp.columns:
                 df_emp['employee_id'] = df_emp['employee_id'].astype(str).str.strip()
-                # 移除 pandas 自動將數字轉為 float 所產生的 .0 結尾
-                df_emp['employee_id'] = df_emp['employee_id'].str.replace(
-                    r'\.0$', '', regex=True)
+                df_emp['employee_id'] = df_emp['employee_id'].str.replace(r'\.0$', '', regex=True)
                 df_emp = df_emp[df_emp['employee_id'] != '']
                 df_emp = df_emp[df_emp['employee_id'].str.lower() != 'nan']
 
-            if df_emp.empty:
-                st.info("💡 目前資料庫中尚無員工資訊。")
-            else:
-                # 計算總薪資 (排除職位為 PT 的人)
-                # 確保 position 欄位存在且處理大小寫
-                if 'position' in df_emp.columns:
-                    non_pt_df = df_emp[df_emp['position'].fillna(
-                        '').astype(str).str.upper() != 'PT']
-                    total_salary = pd.to_numeric(
-                        non_pt_df['salary'].astype(str).str.replace(',', ''), errors='coerce').fillna(0).sum()
+            hr_sub_nav = st.radio(
+                "人事概況功能切換",
+                options=[
+                    "📝 電子績效考核與分析中樞",
+                    "📋 員工編制與薪資總覽",
+                    "💰 獎金發放與試算系統",
+                ],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="hr_overview_sub_nav",
+            )
+            st.divider()
+
+            if hr_sub_nav == "📝 電子績效考核與分析中樞":
+                from hr_eval_dashboard import render_hr_evaluation_dashboard
+                render_hr_evaluation_dashboard(employees_df=df_emp)
+
+            elif hr_sub_nav == "📋 員工編制與薪資總覽":
+                # -- UI: 新增員工區 --
+                with st.expander("➕ 新增新進員工資訊", expanded=False):
+                    with st.form("add_employee_form", clear_on_submit=True):
+                        col1, col2, col3 = st.columns(3)
+                        new_id = col1.text_input("員工編號 (必填)")
+                        new_name = col2.text_input("姓名 (必填)")
+                        import datetime
+                        new_start_date = col3.date_input("到職日", value=datetime.date.today())
+
+                        col4, col5, col6 = st.columns(3)
+                        new_dept = col4.selectbox(
+                            "所屬部門", ["路徒Plus行旅站前館", "櫃檯", "房務", "工務", "The Peak"])
+                        new_pos = col5.text_input("職位")
+                        new_salary = col6.number_input("薪資", min_value=0, step=1000)
+
+                        submit_btn = st.form_submit_button("✅ 確認新增")
+                        if submit_btn:
+                            if not new_id or not new_name:
+                                st.error("❌ 請填寫員工編號與姓名！")
+                            else:
+                                res = add_employee(
+                                    new_id, new_name, new_dept, new_pos, new_salary, new_start_date)
+                                if res == True:
+                                    st.success(f"✅ 成功新增員工：{new_name}")
+                                    st.rerun()
+                                elif res == "ID_EXISTS":
+                                    st.error("❌ 員工編號已存在，請檢查是否重覆。")
+                                else:
+                                    st.error(f"❌ 新增失敗：{res}")
+
+                st.divider()
+
+                if df_emp.empty:
+                    st.info("💡 目前資料庫中尚無員工資訊。")
                 else:
-                    total_salary = pd.to_numeric(
-                        df_emp['salary'].astype(str).str.replace(',', ''), errors='coerce').fillna(0).sum()
+                    # 計算總薪資 (排除職位為 PT 的人)
+                    if 'position' in df_emp.columns:
+                        non_pt_df = df_emp[df_emp['position'].fillna(
+                            '').astype(str).str.upper() != 'PT']
+                        total_salary = pd.to_numeric(
+                            non_pt_df['salary'].astype(str).str.replace(',', ''), errors='coerce').fillna(0).sum()
+                    else:
+                        total_salary = pd.to_numeric(
+                            df_emp['salary'].astype(str).str.replace(',', ''), errors='coerce').fillna(0).sum()
 
-                st.markdown(f"""
-                <div style="background-color: #f0f2f6; padding: 20px; border-radius: 10px; border-left: 5px solid #4CAF50; margin-bottom: 20px;">
-                    <p style="margin: 0; font-size: 14px; color: #666;">💰 正職員工薪資總計</p>
-                    <h2 style="margin: 0; color: #2e437c;">NT$ {int(total_salary):,}</h2>
-                    <p style="margin: 5px 0 0 0; font-size: 12px; color: #999;">* 已自動排除職位名稱為 "PT" 的人員數據</p>
-                </div>
-                """, unsafe_allow_html=True)
+                    st.markdown(f"""
+                    <div style="background-color: #f0f2f6; padding: 20px; border-radius: 10px; border-left: 5px solid #4CAF50; margin-bottom: 20px;">
+                        <p style="margin: 0; font-size: 14px; color: #666;">💰 正職員工薪資總計</p>
+                        <h2 style="margin: 0; color: #2e437c;">NT$ {int(total_salary):,}</h2>
+                        <p style="margin: 5px 0 0 0; font-size: 12px; color: #999;">* 已自動排除職位名稱為 "PT" 的人員數據</p>
+                    </div>
+                    """, unsafe_allow_html=True)
 
-                col_sort, col_search = st.columns([1, 1])
-                sort_opt = col_sort.selectbox(
-                    "排序方式", ["員工編號順序", "薪資 (由高到低)", "薪資 (由低到高)", "按部門排序"])
-                search_query = col_search.text_input("🔍 搜尋姓名或編號")
+                    col_sort, col_search = st.columns([1, 1])
+                    sort_opt = col_sort.selectbox(
+                        "排序方式", ["員工編號順序", "薪資 (由高到低)", "薪資 (由低到高)", "按部門排序"])
+                    search_query = col_search.text_input("🔍 搜尋姓名或編號")
 
-                # 搜尋過濾 (使用獨立顯示用 DataFrame，避免搜尋後破壞下方獎金試算母體)
-                df_emp_display = df_emp.copy()
-                if search_query:
-                    df_emp_display = df_emp_display[df_emp_display['name'].astype(str).str.contains(
-                        search_query, case=False) | df_emp_display['employee_id'].str.contains(search_query, case=False)]
+                    df_emp_display = df_emp.copy()
+                    if search_query:
+                        df_emp_display = df_emp_display[df_emp_display['name'].astype(str).str.contains(
+                            search_query, case=False) | df_emp_display['employee_id'].str.contains(search_query, case=False)]
 
-                # 確保 salary 為數值以便排序
-                if 'salary' in df_emp_display.columns:
-                    df_emp_display['salary'] = pd.to_numeric(
-                        df_emp_display['salary'].astype(str).str.replace(',', ''), errors='coerce').fillna(0)
-
-                # 排序邏輯
-                if sort_opt == "員工編號順序":
-                    df_emp_display = df_emp_display.sort_values("employee_id")
-                elif sort_opt == "薪資 (由高到低)":
                     if 'salary' in df_emp_display.columns:
-                        df_emp_display = df_emp_display.sort_values("salary", ascending=False)
-                elif sort_opt == "薪資 (由低到高)":
-                    if 'salary' in df_emp_display.columns:
-                        df_emp_display = df_emp_display.sort_values("salary", ascending=True)
-                elif sort_opt == "按部門排序":
-                    if 'dept' in df_emp_display.columns:
-                        df_emp_display = df_emp_display.sort_values(["dept", "employee_id"])
+                        df_emp_display['salary'] = pd.to_numeric(
+                            df_emp_display['salary'].astype(str).str.replace(',', ''), errors='coerce').fillna(0)
 
-                # 自定義表格顯示
-                st.write(f"📊 目前共有 {len(df_emp_display)} 位員工")
+                    if sort_opt == "員工編號順序":
+                        df_emp_display = df_emp_display.sort_values("employee_id")
+                    elif sort_opt == "薪資 (由高到低)":
+                        if 'salary' in df_emp_display.columns:
+                            df_emp_display = df_emp_display.sort_values("salary", ascending=False)
+                    elif sort_opt == "薪資 (由低到高)":
+                        if 'salary' in df_emp_display.columns:
+                            df_emp_display = df_emp_display.sort_values("salary", ascending=True)
+                    elif sort_opt == "按部門排序":
+                        if 'dept' in df_emp_display.columns:
+                            df_emp_display = df_emp_display.sort_values(["dept", "employee_id"])
 
-                # 標題列
-                header_cols = st.columns([1.2, 1.2, 1.5, 1.5, 1.5, 1.2, 1])
-                header_cols[0].markdown("**員工編號**")
-                header_cols[1].markdown("**姓名**")
-                header_cols[2].markdown("**部門**")
-                header_cols[3].markdown("**職位**")
-                header_cols[4].markdown("**薪資**")
-                header_cols[5].markdown("**到職日**")
-                header_cols[6].markdown("**操作**")
+                    st.write(f"📊 目前共有 {len(df_emp_display)} 位員工")
 
-                st.divider()
+                    header_cols = st.columns([1.2, 1.2, 1.5, 1.5, 1.5, 1.2, 1])
+                    header_cols[0].markdown("**員工編號**")
+                    header_cols[1].markdown("**姓名**")
+                    header_cols[2].markdown("**部門**")
+                    header_cols[3].markdown("**職位**")
+                    header_cols[4].markdown("**薪資**")
+                    header_cols[5].markdown("**到職日**")
+                    header_cols[6].markdown("**操作**")
 
-                for idx, row in df_emp_display.iterrows():
-                    row_cols = st.columns([1.2, 1.2, 1.5, 1.5, 1.5, 1.2, 1])
-                    row_cols[0].write(row.get('employee_id', ''))
-                    row_cols[1].write(row.get('name', ''))
-                    row_cols[2].write(row.get('dept', ''))
-                    row_cols[3].write(row.get('position', ''))
+                    st.divider()
 
-                    salary_val = row.get('salary', 0)
-                    try:
-                        salary_int = int(float(str(salary_val).replace(',', '')))
-                    except:
-                        salary_int = 0
-                    row_cols[4].write(f"NT$ {salary_int:,}")
-                    row_cols[5].write(str(row.get('start_date', '')))
+                    for idx, row in df_emp_display.iterrows():
+                        row_cols = st.columns([1.2, 1.2, 1.5, 1.5, 1.5, 1.2, 1])
+                        row_cols[0].write(row.get('employee_id', ''))
+                        row_cols[1].write(row.get('name', ''))
+                        row_cols[2].write(row.get('dept', ''))
+                        row_cols[3].write(row.get('position', ''))
 
-                    # 使用 idx 來保證 key 絕對唯一，避免 StreamlitDuplicateElementKey
-                    if row_cols[6].button("🗑️", key=f"del_{idx}_{row.get('employee_id', '')}", help="刪除此員工"):
-                        delete_employee(row.get('employee_id', ''))
-                        st.toast(f"已刪除員工: {row['name']}")
-                        time.sleep(0.5)
-                        st.rerun()
+                        salary_val = row.get('salary', 0)
+                        try:
+                            salary_int = int(float(str(salary_val).replace(',', '')))
+                        except:
+                            salary_int = 0
+                        row_cols[4].write(f"NT$ {salary_int:,}")
+                        row_cols[5].write(str(row.get('start_date', '')))
 
-                # --- 💰 獎金發放與試算系統 ---
-                st.divider()
-                st.header("💰 獎金發放與試算系統")
+                        if row_cols[6].button("🗑️", key=f"del_{idx}_{row.get('employee_id', '')}", help="刪除此員工"):
+                            delete_employee(row.get('employee_id', ''))
+                            st.toast(f"已刪除員工: {row['name']}")
+                            time.sleep(0.5)
+                            st.rerun()
+
+            elif hr_sub_nav == "💰 獎金發放與試算系統":
+                if df_emp.empty:
+                    st.info("💡 目前資料庫中尚無員工資訊，請先於『📋 員工編制與薪資總覽』新增員工。")
+                else:
+                    st.header("💰 獎金發放與試算系統")
+                    st.info("💡 **考核分數自動串接**：您可於『📝 電子績效考核與分析中樞 → 💰 獎金池連動』一鍵將核定分數推送至此表（系統亦保留下方手動微調與 PDF 匯入相容性）。")
             
                 # 獎金發放標準與加權公式說明
                 with st.expander("📖 獎金發放標準、加權規則與計算公式說明（點擊展開/收合）", expanded=True):

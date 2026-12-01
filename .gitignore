@@ -11,4 +11,6 @@ creds_out.txt
 scratch/
 _archive/
 .agent/workflows/*.bak
+data/hr_eval_cache/
+
 
