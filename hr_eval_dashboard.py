@@ -17,6 +17,7 @@ hr_eval_dashboard.py
 
 import datetime
 import html
+import re
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -45,29 +46,31 @@ from hr_eval_portal import render_evaluation_form_card
 
 
 def _detect_current_base_url() -> str:
-    """透過瀏覽器請求標頭自動偵測當前真實 Streamlit Cloud 網址（免手動輸入防打錯）"""
+    """優先透過瀏覽器端 st.context.url 精準擷取真實 .streamlit.app 公開網址（自動剝除內部 /~/+ 路徑）"""
     try:
-        headers = getattr(st, "context", None) and st.context.headers
+        ctx = getattr(st, "context", None)
+        raw_url = getattr(ctx, "url", None) if ctx is not None else None
+        if raw_url:
+            u = str(raw_url).split("?")[0].split("#")[0].rstrip("/")
+            u = re.sub(r"/~/\+.*$", "", u).rstrip("/")
+            if u.startswith("http") and "localhost" not in u and "127.0.0.1" not in u:
+                return u
+
+        headers = ctx.headers if ctx is not None else None
         if headers:
-            host = (
-                headers.get("X-Forwarded-Host")
-                or headers.get("Host")
-                or headers.get("x-forwarded-host")
-                or headers.get("host")
-                or ""
-            )
+            origin = headers.get("Origin") or headers.get("Referer") or headers.get("origin") or headers.get("referer") or ""
+            if origin and "streamlit.app" in str(origin):
+                u = str(origin).split("?")[0].split("#")[0].rstrip("/")
+                u = re.sub(r"/~/\+.*$", "", u).rstrip("/")
+                return u
+
+            host = headers.get("X-Forwarded-Host") or headers.get("Host") or ""
             host = str(host).split(",")[0].strip()
-            if host:
-                proto = (
-                    headers.get("X-Forwarded-Proto")
-                    or headers.get("x-forwarded-proto")
-                    or ("http" if ("localhost" in host or "127.0.0.1" in host) else "https")
-                )
-                proto = str(proto).split(",")[0].strip()
-                return f"{proto}://{host}"
+            if host and "localhost" not in host and "127.0.0.1" not in host:
+                return f"https://{host}"
     except Exception:
         pass
-    return "https://roaders-plus-app.streamlit.app"
+    return "請貼上您平常開啟 Hotel Master 的網址"
 
 
 def _inject_dashboard_css():
