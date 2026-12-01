@@ -44,6 +44,32 @@ from hr_eval_engine import (
 from hr_eval_portal import render_evaluation_form_card
 
 
+def _detect_current_base_url() -> str:
+    """透過瀏覽器請求標頭自動偵測當前真實 Streamlit Cloud 網址（免手動輸入防打錯）"""
+    try:
+        headers = getattr(st, "context", None) and st.context.headers
+        if headers:
+            host = (
+                headers.get("X-Forwarded-Host")
+                or headers.get("Host")
+                or headers.get("x-forwarded-host")
+                or headers.get("host")
+                or ""
+            )
+            host = str(host).split(",")[0].strip()
+            if host:
+                proto = (
+                    headers.get("X-Forwarded-Proto")
+                    or headers.get("x-forwarded-proto")
+                    or ("http" if ("localhost" in host or "127.0.0.1" in host) else "https")
+                )
+                proto = str(proto).split(",")[0].strip()
+                return f"{proto}://{host}"
+    except Exception:
+        pass
+    return "https://roaders-plus-app.streamlit.app"
+
+
 def _inject_dashboard_css():
     st.markdown(
         """
@@ -147,13 +173,15 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
 
         with up_c2:
             st.markdown("##### 🔗 同仁與小主管專屬考核入口（免管理員密碼）")
+            auto_url = _detect_current_base_url()
             base_url = st.text_input(
-                "系統基準網址（部署至 Streamlit Cloud 時請貼上您的應用程式網址）",
-                value="https://roaders-plus-app.streamlit.app",
-                key="hr_eval_base_url",
+                "系統基準網址（已自動偵測您當前的真實網址）",
+                value=auto_url,
+                key=f"hr_eval_base_url_{auto_url}",
             ).rstrip("/")
             portal_url = f"{base_url}/?mode=eval"
             st.code(portal_url, language="text")
+            st.caption("⚠️ **首次開放必看**：若手機點開顯示 `You do not have access to this app`，請至 `share.streamlit.io` 後台 → 本專案右側 `⋮` → `Settings` → `Sharing` → 改勾選 **This app is public** 儲存即可（主系統仍有管理員密碼鎖保護，安全無虞）。")
             line_msg = (
                 f"【🦌 路徒 PLUS 站前館｜{cur_p_label} 線上績效考核通知】\n"
                 f"請全體同仁點擊下方專屬連結完成本期線上自評（手機可直接填寫，系統自動加總）：\n"
