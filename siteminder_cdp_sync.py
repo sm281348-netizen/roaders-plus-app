@@ -212,7 +212,7 @@ def _js_parse_inventory_window():
 
 
 def _js_parse_dashboard_health():
-    """唯讀讀取 SiteMinder Dashboard 健康指標。"""
+    """唯讀讀取 SiteMinder Dashboard 健康指標（相容 app.siteminder.com 與 platform.siteminder.com）。"""
     return r"""
     (() => {
       const text = document.body ? document.body.innerText : '';
@@ -223,12 +223,25 @@ def _js_parse_dashboard_health():
       const mMap = text.match(/(\d+)\s+of\s+(\d+)\s+rates?\s+mapped/i);
       const mFail = text.match(/Reservation\s+delivery\s+failures\s+today[^\d]{0,15}(\d+)/i)
                  || text.match(/(\d+)\s+delivery\s+failures?\s+today/i);
+      const mArr = text.match(/(\d+)\s+arrivals/i);
+      const mDep = text.match(/(\d+)\s+departures/i);
+      const mNew = text.match(/(\d+)\s+new\s+bookings/i);
+      const mStay = text.match(/(\d+)\s+stays/i);
+      const mCx = text.match(/(\d+)\s+cancellations/i);
+      const today_res = (mArr || mDep || mNew) ? {
+        arrivals: mArr ? parseInt(mArr[1], 10) : 0,
+        departures: mDep ? parseInt(mDep[1], 10) : 0,
+        new_bookings: mNew ? parseInt(mNew[1], 10) : 0,
+        stays: mStay ? parseInt(mStay[1], 10) : 0,
+        cancellations: mCx ? parseInt(mCx[1], 10) : 0,
+      } : null;
       return {
         logged_out: false,
         url,
         rates_mapped: mMap ? parseInt(mMap[1], 10) : null,
         rates_total: mMap ? parseInt(mMap[2], 10) : null,
         delivery_failures_today: mFail ? parseInt(mFail[1], 10) : 0,
+        today_reservations: today_res,
       };
     })()
     """
@@ -378,6 +391,8 @@ def run_siteminder_sync(unattended: bool = True, windows_count: int = 3):
             health["rates_total"] = dash["rates_total"]
         if dash.get("delivery_failures_today") is not None:
             health["delivery_failures_today"] = dash["delivery_failures_today"]
+        if dash.get("today_reservations"):
+            health["today_reservations"] = dash["today_reservations"]
 
         out_payload = {
             "property_name": existing.get("property_name", "Roaders Plus Hotel Taipei Station"),

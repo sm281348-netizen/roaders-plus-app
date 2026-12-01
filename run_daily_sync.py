@@ -201,6 +201,7 @@ def push_to_cloud_git():
         subprocess.run([
             "git", "add", 
             "data/pms_backup/", 
+            "pms_parser.py",
             "pms_future_extractor.py", 
             "pms_revenue_intel.py",
             "decision_engine.py",

@@ -136,22 +136,16 @@ def parse_eis03_occ(file_path: str, hotel_name: str, d_obj: datetime.date) -> di
         print(f"[Error] 開啟 EIS03 失敗 ({file_path}): {e}")
         return None
 
-    # 1. Sheet 0: 提取可售房數 (動態扣除 OOO) 與 出租率
+    # 1. Sheet 0: 提取可售房數 (動態扣除 OOO)
     total_rooms = None
-    occ_rate_pct = None
     for r in range(ws0.nrows):
         c1 = str(ws0.cell_value(r, 1)).strip()
         if c1 == '可售房數' and total_rooms is None:
             try:
                 total_rooms = int(float(ws0.cell_value(r, 2)))
-            except:
+            except Exception:
                 pass
-        elif c1 in ('實際銷售房數', '實際出租率') and total_rooms is not None:
-            for c in range(2, min(5, ws0.ncols)):
-                val = ws0.cell_value(r, c)
-                if isinstance(val, (int, float)) and 0 < val <= 1.0:
-                    occ_rate_pct = round(val * 100, 2)
-                    break
+            break
 
     # 2. Sheet 1: 提取客房合計列 (售出房數、營收、ADR)
     sold_rooms = 0
@@ -164,7 +158,7 @@ def parse_eis03_occ(file_path: str, hotel_name: str, d_obj: datetime.date) -> di
                 revenue = int(float(ws1.cell_value(r, 2)))
                 sold_rooms = int(float(ws1.cell_value(r, 3)))
                 adr = int(float(ws1.cell_value(r, 5)))
-            except:
+            except Exception:
                 pass
             break
 
@@ -172,9 +166,8 @@ def parse_eis03_occ(file_path: str, hotel_name: str, d_obj: datetime.date) -> di
     if not total_rooms or total_rooms <= 0:
         total_rooms = HOTEL_CONFIGS[hotel_name]["total_rooms_default"]
 
-    # 若出租率未讀出，以 售出 / 可售 計算
-    if occ_rate_pct is None and total_rooms > 0:
-        occ_rate_pct = round(sold_rooms / total_rooms * 100, 2)
+    # 直接以 總銷售房數 / 可售房數 計算出租率 (避免 ws0 第三列日宿 DUS 1.0 間被誤判為 100.0%)
+    occ_rate_pct = round(sold_rooms / total_rooms * 100, 2) if total_rooms > 0 else 0.0
 
     # 計算 ADR (若報表無)
     if (not adr or adr <= 0) and sold_rooms > 0:
@@ -342,6 +335,83 @@ def parse_rvr12_channels(file_path: str, hotel_name: str, d_obj: datetime.date) 
 
     return pd.DataFrame(records)
 
+def _fallback_pms_day_from_sql(hotel_name: str, d_obj: datetime.date, need_occ: bool, need_chan: bool):
+    """
+    當夜審人員漏匯出單日 EIS03 (.XLS) 或 RVR12 (.XLSX) 時，
+    自動透過金旭 SQL Server (HT2000, 100% 唯讀 SELECT) 精準補齊歷史實績與通路間數。
+    雲端環境無 SQL Server 時自動靜默略過。
+    """
+    occ_fb = None
+    chan_fb = pd.DataFrame()
+    if d_obj >= datetime.date.today() or (not need_occ and not need_chan):
+        return occ_fb, chan_fb
+
+    try:
+        from pms_fnb_extractor import get_sql_connection as _get_hotel_sql
+        conn = _get_hotel_sql(hotel_name)
+        cur = conn.cursor()
+        ymd = d_obj.strftime("%Y%m%d")
+        d_iso = d_obj.strftime("%Y-%m-%d")
+
+        if need_occ:
+            cur.execute("""
+                SELECT ISNULL(SUM(a.AC06), 0), ISNULL(SUM(a.AC08), 0)
+                FROM HTAC a
+                JOIN HTRV v ON a.AC01 = v.RV01
+                WHERE a.AC02 = ? AND v.RV06 != 'CXNL' AND v.RV07 != 'CX'
+            """, (ymd,))
+            row_bk = cur.fetchone()
+            sold = int(round(float(row_bk[0] or 0))) if row_bk else 0
+            rev = int(round(float(row_bk[1] or 0))) if row_bk else 0
+
+            cur.execute("SELECT COUNT(*) FROM HTRB WHERE RB03 = ? AND RB05 = 'OOO'", (ymd,))
+            row_ooo = cur.fetchone()
+            default_cap = HOTEL_CONFIGS[hotel_name]["total_rooms_default"]
+            ooo_cnt = int(row_ooo[0]) if row_ooo and row_ooo[0] is not None else (2 if hotel_name == "站前館" else 0)
+            tot_avail = max(1, default_cap - ooo_cnt)
+
+            if sold > 0:
+                occ_fb = {
+                    "date": d_iso,
+                    "sold_rooms": sold,
+                    "total_rooms": tot_avail,
+                    "occ_rate": round(sold / tot_avail * 100, 2),
+                    "revenue": rev,
+                    "adr": int(round(rev / sold)),
+                }
+
+        if need_chan:
+            cur.execute("""
+                SELECT
+                    LTRIM(RTRIM(ISNULL(v.RV10, ''))),
+                    LTRIM(RTRIM(ISNULL(g.GR03, ''))),
+                    SUM(a.AC06)
+                FROM HTAC a
+                JOIN HTRV v ON a.AC01 = v.RV01
+                LEFT JOIN HTGR g ON LTRIM(RTRIM(v.RV10)) = LTRIM(RTRIM(g.GR01))
+                WHERE a.AC02 = ? AND v.RV06 != 'CXNL' AND v.RV07 != 'CX' AND a.AC06 > 0
+                GROUP BY LTRIM(RTRIM(ISNULL(v.RV10, ''))), LTRIM(RTRIM(ISNULL(g.GR03, '')))
+            """, (ymd,))
+            ch_counts = {}
+            for rv10, gr03, rms in cur.fetchall():
+                r_int = int(round(float(rms or 0)))
+                if r_int <= 0:
+                    continue
+                raw_lbl = gr03 if gr03 else rv10
+                cname = clean_channel_name(raw_lbl)
+                ch_counts[cname] = ch_counts.get(cname, 0) + r_int
+            if ch_counts:
+                chan_fb = pd.DataFrame([
+                    {"date": d_iso, "company name": k, "rooms": v}
+                    for k, v in sorted(ch_counts.items(), key=lambda x: x[1], reverse=True)
+                ])
+        conn.close()
+    except Exception:
+        pass
+
+    return occ_fb, chan_fb
+
+
 def extract_pms_day(hotel_name: str, date_val):
     """
     綜合提取指定館別與日期的全量 PMS 數據
@@ -362,7 +432,16 @@ def extract_pms_day(hotel_name: str, date_val):
     chan_df = parse_rvr12_channels(rvr_path, hotel_name, d_obj)
     dus_data = parse_eis03_dus(eis_path)
 
-    files_found = os.path.exists(eis_path) or os.path.exists(rvr_path)
+    if occ_data is None or chan_df.empty:
+        occ_fb, chan_fb = _fallback_pms_day_from_sql(
+            hotel_name, d_obj, need_occ=(occ_data is None), need_chan=chan_df.empty
+        )
+        if occ_data is None and occ_fb is not None:
+            occ_data = occ_fb
+        if chan_df.empty and not chan_fb.empty:
+            chan_df = chan_fb
+
+    files_found = os.path.exists(eis_path) or os.path.exists(rvr_path) or (occ_data is not None)
 
     return {
         "date": d_obj.strftime("%Y-%m-%d"),
