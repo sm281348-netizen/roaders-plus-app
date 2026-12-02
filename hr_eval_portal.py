@@ -11,6 +11,8 @@ V3 極簡 UX 重構重點：
 5. 三頁分區（工作任務 / 核心態度 / 面談與送出）＋ 單行吸頂進度條，大幅減少長頁捲動煩躁感。
 """
 
+import hashlib
+import hmac
 import html
 import streamlit as st
 
@@ -20,6 +22,7 @@ from hr_eval_engine import (
     append_eval_submission,
     calculate_tier_scores,
     clean_emp_id,
+    clear_eval_caches,
     combine_manager_feedback,
     compile_item_notes_into_summary,
     compile_period_state,
@@ -38,6 +41,12 @@ from hr_eval_engine import (
     parse_valid_score,
     split_manager_feedback,
 )
+from hr_eval_rpg import (
+    build_line_share_card_text,
+    build_personal_archive_text,
+    compute_employee_rpg_profile,
+    compute_guild_distribution,
+)
 from hr_eval_subitems import (
     MANAGER_SCORE_OPTIONS,
     RUBRIC_GUIDE_MANAGER,
@@ -45,6 +54,74 @@ from hr_eval_subitems import (
     SUBITEM_SCORE_OPTIONS,
     get_subitems_for_kpi,
 )
+
+
+@st.cache_resource
+def _get_live_draft_store() -> dict:
+    """伺服器端跨重整草稿暫存（避免同仁誤按重新整理時遺失尚未送出的作答）"""
+    return {}
+
+
+def _get_portal_hmac_secret() -> bytes:
+    salt = "roaders_plus_eval_portal_v4"
+    try:
+        adm = str(st.secrets.get("admin_password", "") or "")
+        if adm:
+            salt = f"{salt}:{adm}"
+    except Exception:
+        pass
+    return salt.encode("utf-8")
+
+
+def _make_auth_token(period: str, login_id: str, pin_code: str) -> str:
+    lid = str(login_id or "").strip().upper()
+    pin = str(pin_code or "").strip()
+    msg = f"{period}|{lid}|{pin}".encode("utf-8")
+    sig = hmac.new(_get_portal_hmac_secret(), msg, hashlib.sha256).hexdigest()[:14]
+    return f"{lid}.{sig}"
+
+
+def _verify_auth_token(
+    token: str,
+    period: str,
+    roster: list[dict],
+    hq_accounts: list[dict],
+) -> dict | None:
+    raw = str(token or "").strip()
+    if "." not in raw:
+        return None
+    lid, _ = raw.split(".", 1)
+    lid_u = lid.strip().upper()
+    if not lid_u:
+        return None
+
+    for r in roster:
+        if str(r.get("emp_id", "")).strip().upper() == lid_u:
+            expected = _make_auth_token(period, r["emp_id"], str(r.get("pin_code", "")).strip())
+            if hmac.compare_digest(expected, raw):
+                return {
+                    "login_id": r["emp_id"],
+                    "name": r["name"],
+                    "role_label": f"{r['dept_short']} · {r['eval_role']}",
+                    "is_gm": (r["eval_role"] == "館長"),
+                    "self_emp_id": r["emp_id"],
+                }
+            return None
+
+    for hq in (hq_accounts or []):
+        if str(hq.get("login_id", "")).strip().upper() == lid_u:
+            expected = _make_auth_token(period, hq["login_id"], str(hq.get("pin_code", "")).strip())
+            if hmac.compare_digest(expected, raw):
+                return {
+                    "login_id": hq["login_id"],
+                    "name": hq["name"],
+                    "role_label": hq.get("role_label", "總部評核主管"),
+                    "is_gm": False,
+                    "self_emp_id": None,
+                }
+            return None
+
+    return None
 
 
 def _inject_portal_css(hide_sidebar: bool = True):
@@ -188,6 +265,129 @@ def _inject_portal_css(hide_sidebar: bool = True):
     font-size: 0.84rem;
     color: var(--text-color);
 }}
+.ev-score-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 10px 0 14px 0;
+}}
+.ev-score-box {{
+    background: var(--secondary-background-color);
+    border: 1px solid rgba(128, 128, 128, 0.22);
+    border-radius: 10px;
+    padding: 12px 14px;
+}}
+.ev-score-lbl {{
+    font-size: 0.78rem;
+    color: var(--text-color);
+    opacity: 0.65;
+}}
+.ev-score-val {{
+    font-size: 1.28rem;
+    font-weight: 700;
+    color: var(--text-color);
+    margin-top: 2px;
+}}
+.ev-score-sub {{
+    font-size: 0.76rem;
+    color: var(--text-color);
+    opacity: 0.62;
+    margin-top: 2px;
+}}
+.ev-rpg-card {{
+    background: var(--secondary-background-color);
+    border: 1px solid rgba(128, 128, 128, 0.28);
+    border-top: 3px solid rgba(217, 119, 6, 0.85);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin: 8px 0 14px 0;
+}}
+.ev-rpg-top {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    color: var(--text-color);
+    opacity: 0.68;
+}}
+.ev-rpg-name {{
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--text-color);
+    margin: 4px 0 2px 0;
+}}
+.ev-rpg-code {{
+    font-size: 0.82rem;
+    font-weight: 600;
+    opacity: 0.65;
+    margin-left: 6px;
+}}
+.ev-rpg-tag {{
+    font-size: 0.86rem;
+    color: var(--text-color);
+    opacity: 0.88;
+    line-height: 1.5;
+    margin: 6px 0 10px 0;
+}}
+.ev-rpg-meta {{
+    font-size: 0.8rem;
+    color: var(--text-color);
+    opacity: 0.72;
+    margin-bottom: 10px;
+}}
+.ev-stat-row {{
+    display: grid;
+    grid-template-columns: 68px 1fr 34px;
+    align-items: center;
+    gap: 8px;
+    margin: 5px 0;
+    font-size: 0.8rem;
+    color: var(--text-color);
+}}
+.ev-stat-track {{
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(128, 128, 128, 0.22);
+    overflow: hidden;
+}}
+.ev-stat-fill {{
+    height: 100%;
+    border-radius: 999px;
+    background: rgba(217, 119, 6, 0.85);
+}}
+.ev-guild-grid {{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: 8px;
+    margin: 8px 0 10px 0;
+}}
+.ev-guild-cell {{
+    background: var(--secondary-background-color);
+    border: 1px solid rgba(128, 128, 128, 0.2);
+    border-radius: 9px;
+    padding: 9px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}}
+.ev-guild-cell-me {{
+    border: 1.5px solid rgba(217, 119, 6, 0.9);
+}}
+.ev-guild-nm {{
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text-color);
+}}
+.ev-guild-cd {{
+    font-size: 0.72rem;
+    color: var(--text-color);
+    opacity: 0.58;
+}}
+.ev-guild-cnt {{
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-color);
+}}
 .stButton > button {{
     min-height: 44px !important;
     border-radius: 8px !important;
@@ -197,6 +397,150 @@ def _inject_portal_css(hide_sidebar: bool = True):
         """,
         unsafe_allow_html=True,
     )
+
+
+def _render_self_result_and_rpg_panel(
+    period_meta: dict,
+    target_emp: dict,
+    compiled_emp_state: dict,
+    full_roster: list[dict] | None,
+    full_compiled_map: dict | None,
+    key_prefix: str,
+):
+    """自評送出後呈現：個人分數回查 ＋ 專屬冒險者角色卡 ＋ 全館角色人數即時刷新 ＋ LINE 複製／存檔"""
+    period = period_meta["period"]
+    period_range = period_meta.get("period_range", "")
+    cutoff_date = period_meta.get("cutoff_date", "2026-12-31")
+    is_period_locked = bool(period_meta.get("is_locked", False))
+    eid = target_emp["emp_id"]
+
+    self_d = compiled_emp_state.get("SELF") or {}
+    l1_d = compiled_emp_state.get("L1") or {}
+    l2_d = compiled_emp_state.get("L2") or {}
+
+    s_tot = self_d.get("total_score")
+    fin = compute_final_manager_summary(l1_d.get("total_score"), l2_d.get("total_score"), target_emp.get("l2_manager", ""))
+
+    # 1. 個人分數回顧（含主管完評後可回查綜合核定分數）
+    s_disp = f"{s_tot:.1f} 分" if s_tot is not None else "—"
+    if fin["is_final"] or is_period_locked:
+        if fin["mgr_avg"] is not None:
+            m_disp = f"{fin['mgr_avg']:.1f} 分"
+            m_sub = f"核定等第：{fin['grade']}（已完成主管綜合評核）"
+        else:
+            m_disp = "—"
+            m_sub = "尚無主管評分紀錄"
+    else:
+        m_disp = "評核進行中"
+        m_sub = "主管完評後，重新開啟此頁即可查閱綜合分數"
+
+    st.markdown(
+        f"""
+        <div class="ev-score-grid">
+            <div class="ev-score-box">
+                <div class="ev-score-lbl">本人自評總分</div>
+                <div class="ev-score-val">{html.escape(s_disp)}</div>
+                <div class="ev-score-sub">送出時間：{html.escape(str(self_d.get('submitted_at') or '—'))}</div>
+            </div>
+            <div class="ev-score-box">
+                <div class="ev-score-lbl">主管綜合核定分數</div>
+                <div class="ev-score-val">{html.escape(m_disp)}</div>
+                <div class="ev-score-sub">{html.escape(m_sub)}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # 2. 專屬冒險者角色卡（依部門、職位、年資與 14 題量化指標判定）
+    rpg_prof = compute_employee_rpg_profile(target_emp, self_d, cutoff_date)
+    if rpg_prof:
+        stat_rows_html = []
+        for s_lbl, s_val in rpg_prof["stats"].items():
+            pct = max(8, min(100, int(s_val)))
+            stat_rows_html.append(
+                f"<div class='ev-stat-row'>"
+                f"<span>{html.escape(s_lbl)}</span>"
+                f"<div class='ev-stat-track'><div class='ev-stat-fill' style='width:{pct}%;'></div></div>"
+                f"<span style='text-align:right;font-weight:600;'>{s_val}</span>"
+                f"</div>"
+            )
+        skills_str = "、".join(rpg_prof["top2_skills"]) if rpg_prof["top2_skills"] else "全能實戰"
+        st.markdown(
+            f"""
+            <div class="ev-rpg-card">
+                <div class="ev-rpg-top">
+                    <span>站前館專屬角色解鎖</span>
+                    <span>Lv.{rpg_prof['level']} · {html.escape(target_emp['dept_short'])}</span>
+                </div>
+                <div class="ev-rpg-name">
+                    {html.escape(rpg_prof['class_name'])}
+                    <span class="ev-rpg-code">{html.escape(rpg_prof['class_en'])} / {html.escape(rpg_prof['class_code'])}</span>
+                </div>
+                <div class="ev-rpg-tag">{html.escape(rpg_prof['tagline'])}</div>
+                <div class="ev-rpg-meta">核心特質：{html.escape(rpg_prof['trait'])}<br/>代表強項：{html.escape(skills_str)}</div>
+                {''.join(stat_rows_html)}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    # 3. 全館角色人數統計（可隨時刷新看全館各角色已解鎖人數，零個人隱私外洩）
+    if full_roster and full_compiled_map is not None:
+        guild = compute_guild_distribution(full_roster, full_compiled_map, cutoff_date)
+        my_cls_id = rpg_prof["class_id"] if rpg_prof else ""
+        cells = []
+        for r in guild["rows"]:
+            is_me = (r["class_id"] == my_cls_id)
+            me_cls = " ev-guild-cell-me" if is_me else ""
+            me_lbl = " · 你" if is_me else ""
+            cells.append(
+                f"<div class='ev-guild-cell{me_cls}'>"
+                f"<div><div class='ev-guild-nm'>{html.escape(r['class_name'])}</div>"
+                f"<div class='ev-guild-cd'>{html.escape(r['class_code'])}{me_lbl}</div></div>"
+                f"<div class='ev-guild-cnt'>{r['count']} 人</div>"
+                f"</div>"
+            )
+        st.markdown(
+            f"<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;'>"
+            f"<span style='font-size:0.94rem;font-weight:700;'>全館角色集結現況</span>"
+            f"<span style='font-size:0.8rem;opacity:0.68;'>已解鎖 {guild['unlocked_total']} / {guild['roster_total']} 人</span>"
+            f"</div>"
+            f"<div class='ev-guild-grid'>{''.join(cells)}</div>",
+            unsafe_allow_html=True,
+        )
+        if st.button("重新整理全館各角色人數", key=f"{key_prefix}_{period}_{eid}_refresh_guild", use_container_width=True):
+            clear_eval_caches()
+            st.rerun()
+        st.caption("僅統計全館各職業人數，不公開個人姓名與考核分數。")
+
+    # 4. 轉出存檔與一鍵複製貼到 LINE
+    st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+    share_tab, archive_tab = st.tabs(["複製角色卡貼到 LINE", "個人完整分數存檔"])
+    with share_tab:
+        if rpg_prof:
+            st.caption("不含分數，點選右上角複製按鈕即可貼到 LINE 群組與夥伴分享。")
+            share_txt = build_line_share_card_text(period, target_emp, rpg_prof)
+            st.code(share_txt, language=None)
+    with archive_tab:
+        st.caption("點右上角複製可貼到 LINE 記事本，或下載文字檔留存（主管完評後將同步顯示綜合分數）。")
+        archive_txt = build_personal_archive_text(
+            period=period,
+            period_range=period_range,
+            emp=target_emp,
+            compiled_emp_state=compiled_emp_state,
+            rpg_profile=rpg_prof,
+            is_period_locked=is_period_locked,
+        )
+        st.code(archive_txt, language=None)
+        st.download_button(
+            label="下載個人考核存檔 (.txt)",
+            data=archive_txt.encode("utf-8"),
+            file_name=f"{period}_{target_emp['name']}_考核存檔.txt",
+            mime="text/plain",
+            use_container_width=True,
+            key=f"{key_prefix}_{period}_{eid}_dl_archive",
+        )
 
 
 def _needs_evidence_reason(score: float | None) -> str:
@@ -257,6 +601,8 @@ def render_evaluation_form_card(
     compiled_emp_state: dict,
     allow_gm_rec: bool = False,
     key_prefix: str = "evf",
+    full_roster: list[dict] | None = None,
+    full_compiled_map: dict | None = None,
 ):
     period = period_meta["period"]
     is_period_locked = bool(period_meta.get("is_locked", False))
@@ -308,23 +654,51 @@ def render_evaluation_form_card(
     elif is_submitted:
         st.success(f"已於 {cur_tier_data.get('submitted_at', '')} 送出完成。如需修改請聯繫館長退回草稿。")
 
-    # 精簡單行評分基準（預設不展開長文）
-    st.markdown(
-        "<div class='ev-rubric-strip'>"
-        "<b>評分基準</b>　5–6 待改善 ｜ 7 稱職達標 ｜ 8 優良超出 ｜ 9–10 標竿突破<br/>"
-        "<span style='opacity:0.72;'>單項平均達 8.0 以上或 6.9 以下時，須簡述具體案例或待改善處。</span>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-    with st.expander("查看評分舉例說明", expanded=False):
-        st.markdown(RUBRIC_GUIDE_STAFF if rater_tier == "SELF" else RUBRIC_GUIDE_MANAGER)
+    # 自評已送出時，優先呈現分數回查、專屬 RPG 角色卡、全館角色人數與 LINE 存檔
+    is_self_done_view = (rater_tier == "SELF" and is_submitted)
+    if is_self_done_view:
+        _render_self_result_and_rpg_panel(
+            period_meta=period_meta,
+            target_emp=target_emp,
+            compiled_emp_state=compiled_emp_state,
+            full_roster=full_roster,
+            full_compiled_map=full_compiled_map,
+            key_prefix=key_prefix,
+        )
+        st.divider()
+        st.markdown("##### 已送出自評明細檢視（唯讀）")
+    else:
+        # 精簡單行評分基準（預設不展開長文）
+        st.markdown(
+            "<div class='ev-rubric-strip'>"
+            "<b>評分基準</b>　5–6 待改善 ｜ 7 稱職達標 ｜ 8 優良超出 ｜ 9–10 標竿突破<br/>"
+            "<span style='opacity:0.72;'>單項平均達 8.0 以上或 6.9 以下時，須簡述具體案例或待改善處。</span>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        with st.expander("查看評分舉例說明", expanded=False):
+            st.markdown(RUBRIC_GUIDE_STAFF if rater_tier == "SELF" else RUBRIC_GUIDE_MANAGER)
 
     # 頂部單行吸頂進度與總分條
     sticky_placeholder = st.empty()
 
-    saved_raw = cur_tier_data.get("raw_scores") or {}
+    draft_store = _get_live_draft_store()
+    draft_key = (period, eid, rater_tier)
+    mem_draft = (draft_store.get(draft_key) or {}) if not read_only else {}
+
+    saved_raw = dict(cur_tier_data.get("raw_scores") or {})
     saved_notes = extract_item_notes(saved_raw)
     saved_subs = extract_sub_scores(saved_raw)
+
+    if mem_draft:
+        if mem_draft.get("scores"):
+            saved_raw.update(mem_draft["scores"])
+        if mem_draft.get("notes"):
+            saved_notes.update(mem_draft["notes"])
+        if mem_draft.get("subs"):
+            for sk_k, sk_v in mem_draft["subs"].items():
+                if isinstance(sk_v, dict):
+                    saved_subs[sk_k] = {**(saved_subs.get(sk_k) or {}), **sk_v}
 
     self_raw = self_data.get("raw_scores") or {}
     self_notes = extract_item_notes(self_raw)
@@ -558,40 +932,48 @@ def render_evaluation_form_card(
         fin_sim = compute_final_manager_summary(l1_data["total_score"], live_calc["total_score"], target_emp["l2_manager"])
         mgr_avg_part = f" · 核定均分 {fin_sim['mgr_avg']:.1f}"
 
-    sticky_placeholder.markdown(
-        f"""
-        <div class="ev-sticky">
-            <span>已完成 <b>{live_calc['req_filled']}/{live_calc['req_total']}</b> 題{ev_part}</span>
-            <span>合計 <b>{tot_disp}</b> {f'({g_disp})' if g_disp else ''}{mgr_avg_part}</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    if not is_self_done_view:
+        sticky_placeholder.markdown(
+            f"""
+            <div class="ev-sticky">
+                <span>已完成 <b>{live_calc['req_filled']}/{live_calc['req_total']}</b> 題{ev_part}</span>
+                <span>合計 <b>{tot_disp}</b> {f'({g_disp})' if g_disp else ''}{mgr_avg_part}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     # ---- Step 3：面談思考題 / 主管反饋彙整 ＋ 確認送出 ----
     with tab_fin:
         fb_cat_val = ""
         fb_txt_val = ""
+        iv_q1_ans = ""
+        iv_q2_ans = ""
+        manual_summary_val = ""
         iv_qs = get_interview_questions_for_emp(target_emp, period_meta.get("cutoff_date", "2026-12-31"))
         saved_iv = parse_interview_answers(self_data)
 
         if rater_tier == "SELF":
             st.markdown("##### 面談前思考（不計分，供一對一面談對焦）")
+            iv1_key = f"{key_prefix}_{period}_{eid}_iv_q1"
+            iv2_key = f"{key_prefix}_{period}_{eid}_iv_q2"
+            if iv1_key not in st.session_state:
+                st.session_state[iv1_key] = mem_draft.get("iv_q1", saved_iv["q1"]) if not read_only else saved_iv["q1"]
+            if iv2_key not in st.session_state:
+                st.session_state[iv2_key] = mem_draft.get("iv_q2", saved_iv["q2"]) if not read_only else saved_iv["q2"]
             iv_q1_ans = st.text_area(
                 f"1. {iv_qs[0]['question']}",
-                value=saved_iv["q1"],
                 height=84,
                 placeholder="寫 1～3 句想法即可",
                 disabled=read_only,
-                key=f"{key_prefix}_{period}_{eid}_iv_q1",
+                key=iv1_key,
             )
             iv_q2_ans = st.text_area(
                 f"2. {iv_qs[1]['question']}",
-                value=saved_iv["q2"],
                 height=84,
                 placeholder="寫下日常交接或工作上的真實想法",
                 disabled=read_only,
-                key=f"{key_prefix}_{period}_{eid}_iv_q2",
+                key=iv2_key,
             )
             fb_cat_val = "INTERVIEW_PREP"
             fb_txt_val = encode_interview_answers(iv_q1_ans, iv_q2_ans)
@@ -616,7 +998,7 @@ def render_evaluation_form_card(
                 )
 
             st.markdown("##### 主管反饋")
-            saved_cat = cur_tier_data.get("feedback_category", "")
+            saved_cat = (mem_draft.get("fb_cat") if (not read_only and "fb_cat" in mem_draft) else None) or cur_tier_data.get("feedback_category", "")
             cat_idx = FEEDBACK_CATEGORIES.index(saved_cat) if saved_cat in FEEDBACK_CATEGORIES else None
             # 使用 st.radio 取代 selectbox，手機點選零鍵盤彈出
             fb_cat_val = st.radio(
@@ -628,15 +1010,39 @@ def render_evaluation_form_card(
             ) or ""
 
             saved_manual, _ = split_manager_feedback(cur_tier_data.get("feedback_comment", ""))
+            fbman_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_fbtxt_manual"
+            if fbman_key not in st.session_state:
+                st.session_state[fbman_key] = mem_draft.get("manual_summary", saved_manual) if not read_only else saved_manual
             manual_summary_val = st.text_area(
                 "整體總結補充（若全數落在 7.0–7.9 則此欄必填）",
-                value=saved_manual,
                 height=90,
                 placeholder="補充整體表現總結或下期期許",
                 disabled=read_only,
-                key=f"{key_prefix}_{period}_{eid}_{rater_tier}_fbtxt_manual",
+                key=fbman_key,
             )
             fb_txt_val = combine_manager_feedback(manual_summary_val, auto_notes_compiled)
+
+        # 即時同步未送出作答至跨重整記憶體草稿（零 API 消耗，防止誤按重新整理白填）
+        if not read_only:
+            if (
+                live_scores
+                or live_notes
+                or live_subs
+                or str(iv_q1_ans).strip()
+                or str(iv_q2_ans).strip()
+                or str(fb_cat_val).strip()
+                or str(manual_summary_val).strip()
+                or (draft_key in draft_store)
+            ):
+                draft_store[draft_key] = {
+                    "scores": dict(live_scores),
+                    "notes": dict(live_notes),
+                    "subs": {sk: dict(sv) for sk, sv in live_subs.items()},
+                    "iv_q1": iv_q1_ans,
+                    "iv_q2": iv_q2_ans,
+                    "fb_cat": fb_cat_val if rater_tier in ("L1", "L2") else "",
+                    "manual_summary": manual_summary_val if rater_tier in ("L1", "L2") else "",
+                }
 
         gm_cat_val = gm_data.get("gm_rec_category", "")
         gm_rsn_val = gm_data.get("gm_rec_reason", "")
@@ -705,6 +1111,7 @@ def render_evaluation_form_card(
                         gm_rec_category=gm_cat_val, gm_rec_reason=gm_rsn_val,
                     )
                 if ok:
+                    draft_store.pop(draft_key, None)
                     st.toast("已暫存草稿")
                     st.rerun()
                 else:
@@ -758,6 +1165,7 @@ def render_evaluation_form_card(
                             gm_rec_category=gm_cat_val, gm_rec_reason=gm_rsn_val,
                         )
                     if ok:
+                        draft_store.pop(draft_key, None)
                         st.success(f"送出成功（簽核時間：{msg}）")
                         st.rerun()
                     else:
@@ -862,6 +1270,20 @@ def render_eval_portal():
     sess_key = f"eval_portal_auth_{period}"
     auth_user = st.session_state.get(sess_key)
 
+    # 跨重整自動維持登入狀態（以簽章 Token 驗證，不外洩 PIN 碼；若驗證碼變更則自動失效）
+    if not auth_user:
+        tk_param = st.query_params.get("tk")
+        if tk_param:
+            restored = _verify_auth_token(tk_param, period, roster, cur_meta.get("hq_accounts", []))
+            if restored:
+                st.session_state[sess_key] = restored
+                auth_user = restored
+            else:
+                try:
+                    st.query_params.pop("tk", None)
+                except Exception:
+                    pass
+
     # 極簡頁首（已登入時右側附精簡登出按鈕）
     if auth_user:
         hc1, hc2 = st.columns([3.8, 1.0])
@@ -872,7 +1294,11 @@ def render_eval_portal():
             unsafe_allow_html=True,
         )
         if hc2.button("登出", use_container_width=True):
-            del st.session_state[sess_key]
+            st.session_state.pop(sess_key, None)
+            try:
+                st.query_params.pop("tk", None)
+            except Exception:
+                pass
             st.rerun()
         st.markdown("<hr style='margin:6px 0 12px 0;opacity:0.2;'/>", unsafe_allow_html=True)
     else:
@@ -918,6 +1344,10 @@ def render_eval_portal():
 
                 if matched:
                     st.session_state[sess_key] = matched
+                    try:
+                        st.query_params["tk"] = _make_auth_token(period, matched["login_id"], clean_pin)
+                    except Exception:
+                        pass
                     st.rerun()
                 else:
                     st.error("工號或驗證碼不正確，預設驗證碼為到職月日 4 碼（MMDD）。")
@@ -961,6 +1391,7 @@ def render_eval_portal():
                 rater_id=auth_user["login_id"], rater_name=user_name,
                 compiled_emp_state=compiled_map.get(self_emp["emp_id"], {}),
                 allow_gm_rec=False, key_prefix="portal_single",
+                full_roster=roster, full_compiled_map=compiled_map,
             )
         elif sec_code == "L1":
             _render_supervisor_queue(
@@ -982,6 +1413,7 @@ def render_eval_portal():
                         rater_id=auth_user["login_id"], rater_name=user_name,
                         compiled_emp_state=compiled_map.get(self_emp["emp_id"], {}),
                         allow_gm_rec=False, key_prefix="portal_multi",
+                        full_roster=roster, full_compiled_map=compiled_map,
                     )
                 elif sec_code == "L1":
                     _render_supervisor_queue(

@@ -50,6 +50,7 @@ from hr_eval_engine import (
     update_period_settings,
 )
 from hr_eval_portal import render_evaluation_form_card, render_supervisor_calibration_strip
+from hr_eval_rpg import compute_employee_rpg_profile, compute_guild_distribution
 from hr_eval_subitems import get_subitems_for_kpi
 
 
@@ -565,6 +566,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                     cur_meta, gm_emp, "SELF", gm_id, gm_name,
                     compiled_map.get(gm_emp["emp_id"], {}),
                     allow_gm_rec=False, key_prefix="hrd_gmself",
+                    full_roster=roster, full_compiled_map=compiled_map,
                 )
             else:
                 st.info("本期受評名單中未包含館長分頁。")
@@ -593,12 +595,28 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                 cur_meta, t_emp, adm_tier, "ADMIN", r_nm,
                 compiled_map.get(t_emp["emp_id"], {}),
                 allow_gm_rec=True, key_prefix="hrd_adm_proxy",
+                full_roster=roster, full_compiled_map=compiled_map,
             )
 
     # --------------------------------------------------------------------------
     # Tab 3: 9 宮格人才調性、團隊特質地圖、一二層分歧警示與認知落差雷達
     # --------------------------------------------------------------------------
     with t_analytics:
+        cutoff_str = cur_meta.get("cutoff_date", "2026-12-31")
+        rpg_map = {}
+        for r_emp in roster:
+            rp = compute_employee_rpg_profile(r_emp, (compiled_map.get(r_emp["emp_id"]) or {}).get("SELF"), cutoff_str)
+            rpg_map[r_emp["emp_id"]] = f"{rp['class_name']} (Lv.{rp['level']})" if rp else "尚未解鎖"
+
+        guild_info = compute_guild_distribution(roster, compiled_map, cutoff_str)
+        if guild_info["unlocked_total"] > 0:
+            st.markdown(f"##### 🛡️ 站前館冒險者公會角色分布（目前已解鎖 {guild_info['unlocked_total']} / {guild_info['roster_total']} 位）")
+            g_cols = st.columns(4)
+            for idx_g, g_row in enumerate(guild_info["rows"]):
+                with g_cols[idx_g % 4]:
+                    st.metric(f"{g_row['class_name']} ({g_row['class_code']})", f"{g_row['count']} 人")
+            st.divider()
+
         scored_df = df_ana.dropna(subset=["self_total", "mgr_avg"], how="all").copy()
         if scored_df.empty:
             st.info("📊 尚無已填寫之評核分數，待同仁或主管送出後將自動生成 9 宮格調性圖、團隊特質地圖與部門標準差分析。")
@@ -618,6 +636,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
             # ---- 第一排：9 宮格人才調性互動散佈圖 (任務 0-10 × 態度 0-10，切線 7.0 & 8.0) ----
             nb_df = df_ana.dropna(subset=["task_avg_10", "att_avg_10"]).copy()
             if not nb_df.empty:
+                nb_df["rpg_role"] = nb_df["emp_id"].map(rpg_map).fillna("尚未解鎖")
                 st.markdown("##### 🧩 全館 9 宮格人才調性矩陣（任務執行力 × 核心態度｜切線：≥8.0 高 · 7.0–7.9 中 · ≤6.9 低）")
                 fig_nb = px.scatter(
                     nb_df,
@@ -625,7 +644,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                     y="task_avg_10",
                     color="nine_box_label",
                     text="name",
-                    hover_data=["dept_short", "eval_role", "mgr_avg", "top2_strengths", "team_usage", "awareness_tag"],
+                    hover_data=["dept_short", "eval_role", "rpg_role", "mgr_avg", "top2_strengths", "team_usage", "awareness_tag"],
                     labels={
                         "att_avg_10": "核心態度加權均分（0–10，含配合度20%）",
                         "task_avg_10": "工作任務加權均分（0–10）",
@@ -653,7 +672,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                 nb_show = nb_df if sel_nb == "全部調性" else nb_df[nb_df["nine_box_label"] == sel_nb]
                 st.dataframe(
                     nb_show[[
-                        "dept_short", "name", "eval_role", "nine_box_label", "task_avg_10", "att_avg_10",
+                        "dept_short", "name", "eval_role", "rpg_role", "nine_box_label", "task_avg_10", "att_avg_10",
                         "mgr_avg", "top2_strengths", "weak1_area", "team_usage", "awareness_tag", "mgr_div_flag",
                     ]].sort_values(by="mgr_avg", ascending=False),
                     use_container_width=True,
@@ -662,6 +681,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                         "dept_short": "部門",
                         "name": "姓名",
                         "eval_role": "職位",
+                        "rpg_role": "🛡️ 冒險者職業",
                         "nine_box_label": "9宮格調性",
                         "task_avg_10": st.column_config.NumberColumn("任務(0-10)", format="%.1f"),
                         "att_avg_10": st.column_config.NumberColumn("態度(0-10)", format="%.1f"),
@@ -813,6 +833,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
         d_eid = d_emp["emp_id"]
         d_state = compiled_map.get(d_eid, {})
         d_prof = analyze_employee_talent_profile(d_emp, d_state)
+        d_rpg = compute_employee_rpg_profile(d_emp, d_state.get("SELF"), cur_meta.get("cutoff_date", "2026-12-31"))
         d_iv_qs = get_interview_questions_for_emp(d_emp, cur_meta.get("cutoff_date", "2026-12-31"))
         d_iv_ans = parse_interview_answers(d_state.get("SELF"))
         d_self_notes = extract_item_notes((d_state.get("SELF") or {}).get("raw_scores"))
@@ -839,6 +860,12 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
 
         t10_txt = f"{d_prof['task_avg_10']:.1f}" if d_prof["task_avg_10"] is not None else "—"
         a10_txt = f"{d_prof['att_avg_10']:.1f}" if d_prof["att_avg_10"] is not None else "—"
+        rpg_badge_html = (
+            f"<span style='background:#f3e8ff;color:#6b21a8;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:700;'>"
+            f"🛡️ {html.escape(d_rpg['class_name'])} · Lv.{d_rpg['level']}</span>"
+            if d_rpg
+            else ""
+        )
 
         st.markdown(
             f"""
@@ -848,6 +875,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                         📋 一頁式 1-on-1 面談引導卡｜{html.escape(d_emp['name'])}（{html.escape(d_emp['dept_short'])}・{html.escape(d_emp['eval_role'])}）
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                        {rpg_badge_html}
                         <span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:800;">{html.escape(d_prof['nine_box_label'])}</span>
                         <span style="background:#eff6ff;color:#1d4ed8;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:700;">{html.escape(d_prof['awareness_tag'])}</span>
                     </div>
