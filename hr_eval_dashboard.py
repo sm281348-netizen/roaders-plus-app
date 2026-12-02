@@ -25,6 +25,7 @@ import streamlit as st
 
 from hr_eval_engine import (
     EMPLOYEE_ROSTER_COLS,
+    analyze_employee_talent_profile,
     append_eval_submission,
     archive_period_results,
     build_period_analytics_df,
@@ -33,6 +34,8 @@ from hr_eval_engine import (
     compile_period_state,
     excel_round,
     export_filled_hr_workbook,
+    extract_item_notes,
+    extract_sub_scores,
     get_interview_questions_for_emp,
     get_original_xlsx_for_period,
     initialize_or_import_period_from_xlsx,
@@ -46,7 +49,8 @@ from hr_eval_engine import (
     sync_eval_to_bonus_config,
     update_period_settings,
 )
-from hr_eval_portal import render_evaluation_form_card
+from hr_eval_portal import render_evaluation_form_card, render_supervisor_calibration_strip
+from hr_eval_subitems import get_subitems_for_kpi
 
 
 def _detect_current_base_url() -> str:
@@ -335,8 +339,8 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
     t_prog, t_gm_grade, t_analytics, t_dossier, t_export = st.tabs([
         "🚦 催繳進度與帳密解鎖",
         "✍️ 館長初評／複評工作台",
-        "📊 認知落差與部門雷達",
-        "🗂️ 個人歷年考核檔案櫃",
+        "📊 9宮格調性、特質與落差雷達",
+        "🗂️ 個人檔案櫃與面談引導卡",
         "💰 獎金池連動 ＆ 人資 Excel 匯出",
     ])
 
@@ -518,6 +522,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
             if not t_list:
                 st.info("本期無設定館長為第一層主管之同仁。")
             else:
+                render_supervisor_calibration_strip(t_list, "L1", compiled_map)
                 sel_i = st.selectbox(
                     f"選擇直屬受評同仁（共 {len(t_list)} 人）：",
                     options=list(range(len(t_list))),
@@ -538,6 +543,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
             if not t_list:
                 st.info("本期無設定館長為第二層主管之同仁。")
             else:
+                render_supervisor_calibration_strip(t_list, "L2", compiled_map)
                 sel_i = st.selectbox(
                     f"選擇跨組複評同仁（共 {len(t_list)} 人）：",
                     options=list(range(len(t_list))),
@@ -590,28 +596,100 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
             )
 
     # --------------------------------------------------------------------------
-    # Tab 3: 部門分布與「自評 vs 核定」四象限認知落差雷達
+    # Tab 3: 9 宮格人才調性、團隊特質地圖、一二層分歧警示與認知落差雷達
     # --------------------------------------------------------------------------
     with t_analytics:
         scored_df = df_ana.dropna(subset=["self_total", "mgr_avg"], how="all").copy()
         if scored_df.empty:
-            st.info("📊 尚無已填寫之評核分數，待同仁或主管送出後將自動生成四象限雷達與部門標準差分析圖表。")
+            st.info("📊 尚無已填寫之評核分數，待同仁或主管送出後將自動生成 9 宮格調性圖、團隊特質地圖與部門標準差分析。")
         else:
+            # 🚨 一二層雙主管分歧警示橫幅 (|L1 - L2| >= 5.0)
+            div_df = df_ana[df_ana["mgr_div_flag"].astype(str).str.strip() != ""]
+            if not div_df.empty:
+                div_lines = [
+                    f"- **{r['dept_short']}｜{r['name']}**：一層（{r['l1_manager']}）`{r['l1_total']:.1f}` vs 二層（{r['l2_manager']}）`{r['l2_total']:.1f}` → {r['mgr_div_flag']}"
+                    for _, r in div_df.iterrows()
+                ]
+                st.error(
+                    f"🚨 **偵測到 {len(div_df)} 位同仁出現「一二層雙主管評分分歧（≥ 5.0 分）」**（建議先與第一層主管對焦 5 分鐘再約談同仁）：\n\n"
+                    + "\n".join(div_lines)
+                )
+
+            # ---- 第一排：9 宮格人才調性互動散佈圖 (任務 0-10 × 態度 0-10，切線 7.0 & 8.0) ----
+            nb_df = df_ana.dropna(subset=["task_avg_10", "att_avg_10"]).copy()
+            if not nb_df.empty:
+                st.markdown("##### 🧩 全館 9 宮格人才調性矩陣（任務執行力 × 核心態度｜切線：≥8.0 高 · 7.0–7.9 中 · ≤6.9 低）")
+                fig_nb = px.scatter(
+                    nb_df,
+                    x="att_avg_10",
+                    y="task_avg_10",
+                    color="nine_box_label",
+                    text="name",
+                    hover_data=["dept_short", "eval_role", "mgr_avg", "top2_strengths", "team_usage", "awareness_tag"],
+                    labels={
+                        "att_avg_10": "核心態度加權均分（0–10，含配合度20%）",
+                        "task_avg_10": "工作任務加權均分（0–10）",
+                        "nine_box_label": "9宮格調性",
+                    },
+                )
+                fig_nb.update_traces(textposition="top center", marker=dict(size=13, line=dict(width=1, color="#0f172a")))
+                fig_nb.add_vline(x=7.0, line_dash="dash", line_color="#f59e0b", annotation_text="態度7.0")
+                fig_nb.add_vline(x=8.0, line_dash="dash", line_color="#10b981", annotation_text="態度8.0")
+                fig_nb.add_hline(y=7.0, line_dash="dash", line_color="#f59e0b", annotation_text="任務7.0")
+                fig_nb.add_hline(y=8.0, line_dash="dash", line_color="#10b981", annotation_text="任務8.0")
+                fig_nb.update_layout(
+                    height=430,
+                    xaxis_range=[5.0, 10.2],
+                    yaxis_range=[5.0, 10.2],
+                    margin=dict(l=20, r=20, t=25, b=20),
+                    legend=dict(orientation="h", y=1.12),
+                )
+                st.plotly_chart(fig_nb, use_container_width=True)
+
+                # 9 宮格 × 團隊可運用特質交叉對照總表（支援按調性篩選）
+                st.markdown("##### 🎯 全館團隊可運用特質交叉對照總表（一目了然誰能扛事、誰能帶人、誰要關心）")
+                nb_opts = ["全部調性"] + sorted(nb_df["nine_box_label"].unique().tolist())
+                sel_nb = st.selectbox("依 9 宮格調性篩選名單：", options=nb_opts, key="hrd_nb_filter")
+                nb_show = nb_df if sel_nb == "全部調性" else nb_df[nb_df["nine_box_label"] == sel_nb]
+                st.dataframe(
+                    nb_show[[
+                        "dept_short", "name", "eval_role", "nine_box_label", "task_avg_10", "att_avg_10",
+                        "mgr_avg", "top2_strengths", "weak1_area", "team_usage", "awareness_tag", "mgr_div_flag",
+                    ]].sort_values(by="mgr_avg", ascending=False),
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "dept_short": "部門",
+                        "name": "姓名",
+                        "eval_role": "職位",
+                        "nine_box_label": "9宮格調性",
+                        "task_avg_10": st.column_config.NumberColumn("任務(0-10)", format="%.1f"),
+                        "att_avg_10": st.column_config.NumberColumn("態度(0-10)", format="%.1f"),
+                        "mgr_avg": st.column_config.NumberColumn("核定總分", format="%.1f"),
+                        "top2_strengths": "💪 Top 2 可運用優勢特質",
+                        "weak1_area": "🔧 優先補強項",
+                        "team_usage": "🧭 建議團隊運用方式",
+                        "awareness_tag": "🎯 自我覺察",
+                        "mgr_div_flag": "⚠️ 雙主管分歧警示",
+                    },
+                )
+                st.divider()
+
             ch_c1, ch_c2 = st.columns([1.35, 1.0])
 
             with ch_c1:
-                st.markdown("##### 🎯 自評總分 vs 主管核定平均「四象限認知落差雷達」")
+                st.markdown("##### 🎯 自評總分 vs 主管核定平均「認知落差雷達」")
                 both_df = df_ana.dropna(subset=["self_total", "mgr_avg"]).copy()
                 if both_df.empty:
-                    st.caption("需至少 1 位同仁同時具備「自評分數」與「主管評分」方可繪製四象限散佈圖。")
+                    st.caption("需至少 1 位同仁同時具備「自評分數」與「主管評分」方可繪製散佈圖。")
                 else:
                     def _quad_label(row):
                         s, m = row["self_total"], row["mgr_avg"]
-                        if s >= 85 and m >= 85:
-                            return "🌟 高自評×高核定（共識王牌）"
-                        if s < 85 and m >= 85:
+                        if s >= 80 and m >= 80:
+                            return "🌟 高自評×高核定（共識優秀）"
+                        if s < 80 and m >= 80:
                             return "💎 低自評×高核定（謙遜骨幹）"
-                        if s >= 85 and m < 85:
+                        if s >= 80 and m < 80:
                             return "⚠️ 高自評×低核定（認知落差大）"
                         return "🔧 低自評×低核定（重點輔導）"
 
@@ -633,10 +711,10 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                     fig_q.update_traces(textposition="top center", marker=dict(size=12, line=dict(width=1, color="#0f172a")))
                     min_ax = min(65.0, float(both_df[["self_total", "mgr_avg"]].min().min()) - 3)
                     max_ax = max(100.0, float(both_df[["self_total", "mgr_avg"]].max().max()) + 3)
-                    # 對角等分線（自評 == 主管核定）與 85 分象限十字線
+                    # 對角等分線（自評 == 主管核定）與 80 分象限十字線
                     fig_q.add_shape(type="line", x0=min_ax, y0=min_ax, x1=max_ax, y1=max_ax, line=dict(color="#94a3b8", dash="dot", width=1.5))
-                    fig_q.add_hline(y=85, line_dash="dash", line_color="#cbd5e1")
-                    fig_q.add_vline(x=85, line_dash="dash", line_color="#cbd5e1")
+                    fig_q.add_hline(y=80, line_dash="dash", line_color="#cbd5e1")
+                    fig_q.add_vline(x=80, line_dash="dash", line_color="#cbd5e1")
                     fig_q.update_layout(height=420, margin=dict(l=20, r=20, t=20, b=20), legend=dict(orientation="h", y=1.1))
                     st.plotly_chart(fig_q, use_container_width=True)
                     st.caption("💡 虛線斜線上方代表「主管給分高於自評（同仁謙虛）」；斜線下方距離越遠代表「自評明顯高於主管認定（面談需優先對焦）」。")
@@ -722,7 +800,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                 )
 
     # --------------------------------------------------------------------------
-    # Tab 4: 員工個人歷年考核檔案櫃（跨期成長曲線 + 14 題逐項強弱剖析）
+    # Tab 4: 員工個人歷年考核檔案櫃（一頁式面談引導卡 + 私密筆記 + 14 題強弱剖析）
     # --------------------------------------------------------------------------
     with t_dossier:
         dos_idx = st.selectbox(
@@ -734,28 +812,115 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
         d_emp = roster[dos_idx]
         d_eid = d_emp["emp_id"]
         d_state = compiled_map.get(d_eid, {})
-
-        # 0. 一對一面談前暖身筆記卡（同仁於自評表填寫之 1+1 思考題）
+        d_prof = analyze_employee_talent_profile(d_emp, d_state)
         d_iv_qs = get_interview_questions_for_emp(d_emp, cur_meta.get("cutoff_date", "2026-12-31"))
         d_iv_ans = parse_interview_answers(d_state.get("SELF"))
+        d_self_notes = extract_item_notes((d_state.get("SELF") or {}).get("raw_scores"))
+        d_self_subs = extract_sub_scores((d_state.get("SELF") or {}).get("raw_scores"))
+
+        # 0. 一頁式「1-on-1 面談引導簡報卡（One-Page Briefing）」
+        if d_prof["mgr_div_flag"]:
+            st.error(f"🚨 **面談前必讀警示**：{d_prof['mgr_div_flag']}")
+
+        top_gaps_html = ""
+        gap_items = [x for x in d_prof["scored_items"] if x.get("gap") is not None]
+        if gap_items:
+            top3_gaps = sorted(gap_items, key=lambda x: abs(x["gap"]), reverse=True)[:3]
+            gap_li = []
+            for gi in top3_gaps:
+                sn = d_self_notes.get(gi["key"], "")
+                sn_part = f"<br/><span style='color:#92400e;'>✨ 同仁自舉案例：{html.escape(sn)}</span>" if sn else ""
+                gap_li.append(
+                    f"<li><b>{gi['seq']}.{html.escape(gi['title'])}</b>：同仁自評 <b>{gi['self_val']:.1f}</b> vs 主管均分 <b>{gi['mgr_avg']:.1f}</b>（差距 <b>{gi['gap']:+.1f}</b>）{sn_part}</li>"
+                )
+            top_gaps_html = f"<ul style='margin:4px 0 0 18px;padding:0;font-size:0.86rem;color:#334155;'>{''.join(gap_li)}</ul>"
+        else:
+            top_gaps_html = "<div style='font-size:0.85rem;color:#94a3b8;'>（待同仁自評與主管評分皆完成後自動列出落差最大前 3 題）</div>"
+
+        t10_txt = f"{d_prof['task_avg_10']:.1f}" if d_prof["task_avg_10"] is not None else "—"
+        a10_txt = f"{d_prof['att_avg_10']:.1f}" if d_prof["att_avg_10"] is not None else "—"
+
         st.markdown(
             f"""
-            <div style="background:#fffbeb;border:1px solid #fcd34d;border-left:5px solid #f59e0b;border-radius:12px;padding:14px 18px;margin:8px 0 14px 0;">
-                <div style="font-size:0.95rem;font-weight:800;color:#92400e;margin-bottom:6px;">
-                    💬 一對一面談前暖身筆記（{html.escape(d_emp['name'])} 自評時填寫・僅供面談聚焦）
+            <div style="background:#ffffff;border:1px solid #cbd5e1;border-top:5px solid #f59e0b;border-radius:14px;padding:16px 20px;margin:8px 0 12px 0;box-shadow:0 4px 12px rgba(15,23,42,0.06);">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+                    <div style="font-size:1.05rem;font-weight:800;color:#0f172a;">
+                        📋 一頁式 1-on-1 面談引導卡｜{html.escape(d_emp['name'])}（{html.escape(d_emp['dept_short'])}・{html.escape(d_emp['eval_role'])}）
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                        <span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:800;">{html.escape(d_prof['nine_box_label'])}</span>
+                        <span style="background:#eff6ff;color:#1d4ed8;padding:3px 10px;border-radius:999px;font-size:0.82rem;font-weight:700;">{html.escape(d_prof['awareness_tag'])}</span>
+                    </div>
                 </div>
-                <div style="font-size:0.86rem;color:#78350f;margin-bottom:4px;"><b>1️⃣【{html.escape(d_iv_qs[0]['tag'])}】{html.escape(d_iv_qs[0]['question'])}</b></div>
-                <div style="font-size:0.9rem;color:#1e293b;background:#ffffff;border-radius:8px;padding:8px 12px;margin-bottom:8px;border:1px solid #fde68a;">
-                    {html.escape(d_iv_ans['q1']) if d_iv_ans['q1'] else '<span style="color:#94a3b8;">（同仁尚未填寫此題）</span>'}
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px;">
+                    <div style="background:#f8fafc;border-radius:10px;padding:10px 12px;border:1px solid #e2e8f0;">
+                        <div style="font-size:0.8rem;color:#64748b;font-weight:700;">🧭 團隊運用建議（任務 {t10_txt} × 態度 {a10_txt}）</div>
+                        <div style="font-size:0.88rem;color:#0f172a;font-weight:600;margin-top:3px;">{html.escape(d_prof['team_usage'])}</div>
+                    </div>
+                    <div style="background:#f0fdf4;border-radius:10px;padding:10px 12px;border:1px solid #bbf7d0;">
+                        <div style="font-size:0.8rem;color:#166534;font-weight:700;">💪 團隊可運用 Top 2 優勢 ／ 🔧 優先補強</div>
+                        <div style="font-size:0.86rem;color:#0f172a;margin-top:3px;"><b>強項：</b>{html.escape(d_prof['top2_strengths'] or '—')}<br/><b>補強：</b>{html.escape(d_prof['weak1_area'] or '—')}</div>
+                    </div>
                 </div>
-                <div style="font-size:0.86rem;color:#78350f;margin-bottom:4px;"><b>2️⃣【{html.escape(d_iv_qs[1]['tag'])}】{html.escape(d_iv_qs[1]['question'])}</b></div>
-                <div style="font-size:0.9rem;color:#1e293b;background:#ffffff;border-radius:8px;padding:8px 12px;border:1px solid #fde68a;">
-                    {html.escape(d_iv_ans['q2']) if d_iv_ans['q2'] else '<span style="color:#94a3b8;">（同仁尚未填寫此題）</span>'}
+                <div style="margin-bottom:10px;">
+                    <div style="font-size:0.85rem;font-weight:700;color:#1e293b;">🔍 面談對焦點：認知落差最大前 3 題（含同仁自舉案例）</div>
+                    {top_gaps_html}
+                </div>
+                <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;">
+                    <div style="font-size:0.85rem;font-weight:800;color:#92400e;margin-bottom:4px;">💬 同仁自填「1＋1 面談前思考題」</div>
+                    <div style="font-size:0.84rem;color:#78350f;"><b>1️⃣ {html.escape(d_iv_qs[0]['question'])}</b></div>
+                    <div style="font-size:0.88rem;color:#1e293b;margin:2px 0 6px 0;">👉 {html.escape(d_iv_ans['q1']) if d_iv_ans['q1'] else '<span style="color:#94a3b8;">（尚未填寫）</span>'}</div>
+                    <div style="font-size:0.84rem;color:#78350f;"><b>2️⃣【{html.escape(d_iv_qs[1]['tag'])}】{html.escape(d_iv_qs[1]['question'])}</b></div>
+                    <div style="font-size:0.88rem;color:#1e293b;margin-top:2px;">👉 {html.escape(d_iv_ans['q2']) if d_iv_ans['q2'] else '<span style="color:#94a3b8;">（尚未填寫）</span>'}</div>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+
+        # 🔒 館長專屬「私密面談筆記欄」（絕不外流、不寫入人資 Excel，僅館長後台可見）
+        with st.expander(f"🔒 館長專屬私密面談筆記（僅館長可見・不進人資 Excel｜{d_emp['name']}）", expanded=bool((d_state.get("GM_NOTE") or {}).get("feedback_comment"))):
+            cur_gm_note = str((d_state.get("GM_NOTE") or {}).get("feedback_comment") or "")
+            gm_note_input = st.text_area(
+                "記錄面談當下的真實觀察、留才／加薪承諾或下季追蹤備忘：",
+                value=cur_gm_note,
+                height=90,
+                placeholder="例：面談時表達明年想學習排班與庫存管理；情緒已安撫，3 月追蹤跨組溝通狀況...",
+                key=f"hrd_gm_private_note_{sel_period}_{d_eid}",
+            )
+            if st.button("💾 儲存館長私密面談筆記", key=f"hrd_save_gm_note_{sel_period}_{d_eid}"):
+                ok_n, msg_n = append_eval_submission(
+                    period=sel_period,
+                    emp_id=d_eid,
+                    emp_name=d_emp["name"],
+                    rater_tier="GM_NOTE",
+                    rater_id="GM",
+                    rater_name="館長私密筆記",
+                    status="SUBMITTED",
+                    feedback_category="GM_PRIVATE",
+                    feedback_comment=gm_note_input,
+                )
+                if ok_n:
+                    st.success(f"✅ 已加密保存 {d_emp['name']} 之私密面談筆記（{msg_n}）")
+                    st.rerun()
+                else:
+                    st.error(f"儲存失敗：{msg_n}")
+
+        # 檢視同仁全部自舉高分／低分案例與 2 小題明細（方便面談逐題對焦）
+        if d_self_notes or d_self_subs:
+            with st.expander(f"✨ 展開檢視：{d_emp['name']} 全部自評 2 小題明細與自舉案例", expanded=False):
+                for it in d_emp.get("items_schema", []):
+                    if it["section"] == "bonus":
+                        continue
+                    k = it["key"]
+                    sn = d_self_notes.get(k, "")
+                    ss = d_self_subs.get(k) if isinstance(d_self_subs.get(k), dict) else {}
+                    if sn or ss:
+                        sdefs = get_subitems_for_kpi(d_emp["eval_role"], it["title"])
+                        sub_s_txt = " ＋ ".join(
+                            f"{sd['label']}:{ss.get(sd['sub_key'])}" for sd in sdefs if ss.get(sd["sub_key"]) is not None
+                        )
+                        st.markdown(f"- **{it['seq']}.{it['title']}** `{sub_s_txt}`" + (f"\n  > ✨ 自舉說明：{sn}" if sn else ""))
 
         # 1. 跨期成長曲線（結合 eval_final_archive 歷史期別 + 當期即時成績）
         hist_rows = []

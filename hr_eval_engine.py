@@ -145,6 +145,222 @@ def parse_interview_answers(self_tier_data: dict | None) -> dict:
     return {"q1": raw, "q2": ""}
 
 
+FEEDBACK_AUTO_SEP = "\n\n【系統自動彙整－逐題具體事蹟】\n"
+
+
+def extract_item_notes(raw_scores: dict | None) -> dict:
+    """從 raw_scores 字典安全擷取各題具體事蹟／特質說明 (__notes__)"""
+    if not isinstance(raw_scores, dict):
+        return {}
+    notes = raw_scores.get("__notes__")
+    return dict(notes) if isinstance(notes, dict) else {}
+
+
+def extract_sub_scores(raw_scores: dict | None) -> dict:
+    """從 raw_scores 字典安全擷取自評 2 小題行為點選紀錄 (__sub__)"""
+    if not isinstance(raw_scores, dict):
+        return {}
+    subs = raw_scores.get("__sub__")
+    return dict(subs) if isinstance(subs, dict) else {}
+
+
+def merge_scores_with_meta(
+    score_map: dict,
+    item_notes: dict | None = None,
+    sub_scores: dict | None = None,
+) -> dict:
+    """合併 14 題分數與逐題事蹟／2 小題紀錄（不影響任何分數計算與 Excel 匯出）"""
+    out = {k: v for k, v in (score_map or {}).items() if not str(k).startswith("__")}
+    clean_notes = {k: str(v).strip() for k, v in (item_notes or {}).items() if str(v or "").strip()}
+    if clean_notes:
+        out["__notes__"] = clean_notes
+    if sub_scores:
+        out["__sub__"] = sub_scores
+    return out
+
+
+def compile_item_notes_into_summary(items_schema: list, score_map: dict, item_notes: dict) -> str:
+    """將逐題填寫之高分亮點 (>=8.0) 與待改善事蹟 (<=6.9) 依題號彙整為結構化條列文字"""
+    lines = []
+    for it in items_schema:
+        k = it["key"]
+        note = str((item_notes or {}).get(k) or "").strip()
+        if not note:
+            continue
+        sc = parse_valid_score((score_map or {}).get(k))
+        if sc is None:
+            tag = "補充"
+        elif sc >= 9.0:
+            tag = f"標竿特優 {sc:.1f}"
+        elif sc >= 8.0:
+            tag = f"優良超出 {sc:.1f}"
+        elif sc <= 6.9:
+            tag = f"待改善 {sc:.1f}"
+        else:
+            tag = f"備註 {sc:.1f}"
+        lines.append(f"•【{tag}】{it['seq']}.{it['title']}：{note}")
+    return "\n".join(lines)
+
+
+def combine_manager_feedback(manual_summary: str, auto_notes_text: str) -> str:
+    """合併主管總結評語與自動彙整之逐題事蹟，寫入資料庫並無損回填人資 Excel"""
+    m = str(manual_summary or "").strip()
+    a = str(auto_notes_text or "").strip()
+    if m and a:
+        return f"{m}{FEEDBACK_AUTO_SEP}{a}"
+    if a:
+        return f"【系統自動彙整－逐題具體事蹟】\n{a}"
+    return m
+
+
+def split_manager_feedback(full_comment: str) -> tuple[str, str]:
+    """還原主管手動總結文字與系統彙整區段，避免草稿重載或修改時重複堆疊"""
+    txt = str(full_comment or "").strip()
+    if not txt:
+        return "", ""
+    if FEEDBACK_AUTO_SEP in txt:
+        parts = txt.split(FEEDBACK_AUTO_SEP, 1)
+        return parts[0].strip(), parts[1].strip()
+    prefix = "【系統自動彙整－逐題具體事蹟】\n"
+    if txt.startswith(prefix):
+        return "", txt[len(prefix):].strip()
+    return txt, ""
+
+
+NINE_BOX_MATRIX = {
+    ("高", "高"): ("🏆 全能領袖型", "接班儲備、帶新人導師、跨組專案負責人"),
+    ("高", "中"): ("⚡ 專業王牌型", "高難度客訴／SOP 技術主力（引導多主動跨組補位）"),
+    ("高", "低"): ("🔥 孤狼刺頭型", "專業強但傷團隊氣氛；須明確畫配合紅線、勿賦予帶人權"),
+    ("中", "高"): ("🤝 文化黏著劑", "穩住班別氣氛、跨組救火機動支援、新人好夥伴"),
+    ("中", "中"): ("🧱 穩健基石型", "標準作業中堅主力，可從單項亮點給予階段任務"),
+    ("中", "低"): ("🌫️ 倦怠游離型", "能力尚可但配合度下滑；優先排查過勞、心結或離職徵兆"),
+    ("低", "高"): ("🌱 潛力待育型", "態度滿分、學習意願高；排師徒制與 SOP 拆解成長最快"),
+    ("低", "中"): ("🔧 技能補強型", "執行力與細節不足；拆小任務、每日檢核補齊基本功"),
+    ("低", "低"): ("🚨 紅線觀察型", "任務與態度雙重不足；立書面改善計畫（PIP）設定觀察期"),
+}
+
+
+def _score_band_10(val_10: float | None) -> str:
+    """依館長核定切線：>=8.0 高、7.0-7.9 中、<=6.9 低"""
+    if val_10 is None:
+        return ""
+    if val_10 >= 8.0:
+        return "高"
+    if val_10 >= 7.0:
+        return "中"
+    return "低"
+
+
+def analyze_employee_talent_profile(emp: dict, compiled_emp_state: dict) -> dict:
+    """
+    針對單一同仁進行多維度人才調性剖析：
+    - 9 宮格調性（任務 0-10 × 態度 0-10，切線 8.0 / 7.0）與團隊運用建議
+    - Top 2 最強可運用優勢指標 & 優先補強 1 項弱點指標
+    - 自我覺察調性（認知精準 / 樂觀高估 / 低調內斂）
+    - 一二層主管分歧警示（|L1 - L2| >= 5.0）
+    """
+    items_schema = emp.get("items_schema", [])
+    s_d = compiled_emp_state.get("SELF") or {}
+    l1_d = compiled_emp_state.get("L1") or {}
+    l2_d = compiled_emp_state.get("L2") or {}
+
+    l1_raw = l1_d.get("raw_scores") or {}
+    l2_raw = l2_d.get("raw_scores") or {}
+    s_raw = s_d.get("raw_scores") or {}
+
+    # 計算各題主管平均原始分 (0-10) 與任務／態度加權平均 (0-10，不含加分項避免扭曲調性)
+    task_num, task_den = 0.0, 0.0
+    att_num, att_den = 0.0, 0.0
+    scored_items = []
+
+    for it in items_schema:
+        if it["section"] == "bonus":
+            continue
+        k = it["key"]
+        v1 = parse_valid_score(l1_raw.get(k))
+        v2 = parse_valid_score(l2_raw.get(k))
+        m_vals = [x for x in (v1, v2) if x is not None]
+        if not m_vals:
+            continue
+        m_avg = excel_round(sum(m_vals) / len(m_vals), 1)
+        w = float(it["weight"])
+        if it["section"] == "task":
+            task_num += m_avg * w
+            task_den += w
+        elif it["section"] == "attitude":
+            att_num += m_avg * w
+            att_den += w
+        sv = parse_valid_score(s_raw.get(k))
+        scored_items.append({
+            "key": k,
+            "seq": it["seq"],
+            "title": it["title"],
+            "section": it["section"],
+            "mgr_avg": m_avg,
+            "self_val": sv,
+            "gap": excel_round(sv - m_avg, 1) if sv is not None else None,
+        })
+
+    task_avg_10 = excel_round(task_num / task_den, 1) if task_den > 0 else None
+    att_avg_10 = excel_round(att_num / att_den, 1) if att_den > 0 else None
+    t_band = _score_band_10(task_avg_10)
+    a_band = _score_band_10(att_avg_10)
+
+    if t_band and a_band:
+        archetype, team_usage = NINE_BOX_MATRIX[(t_band, a_band)]
+    else:
+        archetype, team_usage = "⚪ 待主管評核", "尚無主管評分可供調性判讀"
+
+    top2_str = ""
+    weak1_str = ""
+    if scored_items:
+        by_high = sorted(scored_items, key=lambda x: x["mgr_avg"], reverse=True)
+        top2 = by_high[:2]
+        top2_str = "、".join(f"{x['title']}({x['mgr_avg']:.1f})" for x in top2)
+        by_low = sorted(scored_items, key=lambda x: x["mgr_avg"])
+        weak1_str = f"{by_low[0]['title']}({by_low[0]['mgr_avg']:.1f})"
+
+    # 自我覺察標籤
+    s_tot = s_d.get("total_score")
+    l1_tot = l1_d.get("total_score")
+    l2_tot = l2_d.get("total_score")
+    fin = compute_final_manager_summary(l1_tot, l2_tot, emp.get("l2_manager", ""))
+    mgr_avg = fin["mgr_avg"]
+
+    if s_tot is not None and mgr_avg is not None:
+        g_diff = excel_round(s_tot - mgr_avg, 1)
+        if g_diff >= 3.0:
+            awareness = f"🎈 樂觀高估 ({g_diff:+.1f})"
+        elif g_diff <= -3.0:
+            awareness = f"💎 低調內斂 ({g_diff:+.1f})"
+        else:
+            awareness = f"🎯 認知精準 ({g_diff:+.1f})"
+    else:
+        awareness = "—"
+
+    # 一二層主管分歧警示 (|L1 - L2| >= 5.0)
+    mgr_div_val = None
+    mgr_div_flag = ""
+    if l1_tot is not None and l2_tot is not None:
+        mgr_div_val = excel_round(l1_tot - l2_tot, 1)
+        if abs(mgr_div_val) >= 5.0:
+            tend = "一層偏鬆" if mgr_div_val > 0 else "一層偏嚴"
+            mgr_div_flag = f"⚠️ 雙主管分歧 {mgr_div_val:+.1f}（{tend}，建議先與{emp.get('l1_manager', '主管')}對焦）"
+
+    return {
+        "task_avg_10": task_avg_10,
+        "att_avg_10": att_avg_10,
+        "nine_box_label": archetype,
+        "team_usage": team_usage,
+        "top2_strengths": top2_str,
+        "weak1_area": weak1_str,
+        "awareness_tag": awareness,
+        "mgr_div_val": mgr_div_val,
+        "mgr_div_flag": mgr_div_flag,
+        "scored_items": scored_items,
+    }
+
+
 EMPLOYEE_ROSTER_COLS = [
     "employee_id", "name", "dept", "position", "salary", "start_date",
     "official_title", "l1_manager", "l2_manager", "employment_type",
@@ -1048,6 +1264,8 @@ def build_period_analytics_df(roster: list[dict], compiled_map: dict) -> pd.Data
             stage = "⚪ 自評未交"
 
         iv_ans = parse_interview_answers(s_d)
+        profile = analyze_employee_talent_profile(emp, c)
+        gm_note_txt = (c.get("GM_NOTE") or {}).get("feedback_comment", "")
         rows.append({
             "seq": emp["seq"],
             "emp_id": eid,
@@ -1071,8 +1289,18 @@ def build_period_analytics_df(roster: list[dict], compiled_map: dict) -> pd.Data
             "is_final": fin["is_final"],
             "grade": fin["grade"],
             "self_mgr_gap": gap,
+            "task_avg_10": profile["task_avg_10"],
+            "att_avg_10": profile["att_avg_10"],
+            "nine_box_label": profile["nine_box_label"],
+            "team_usage": profile["team_usage"],
+            "top2_strengths": profile["top2_strengths"],
+            "weak1_area": profile["weak1_area"],
+            "awareness_tag": profile["awareness_tag"],
+            "mgr_div_val": profile["mgr_div_val"],
+            "mgr_div_flag": profile["mgr_div_flag"],
             "interview_q1": iv_ans["q1"],
             "interview_q2": iv_ans["q2"],
+            "gm_private_note": gm_note_txt,
             "l1_feedback_cat": l1_d.get("feedback_category", ""),
             "l1_feedback_text": l1_d.get("feedback_comment", ""),
             "l2_feedback_cat": l2_d.get("feedback_category", ""),
