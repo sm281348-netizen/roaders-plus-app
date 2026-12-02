@@ -14,6 +14,7 @@ V3 極簡 UX 重構重點：
 import hashlib
 import hmac
 import html
+import importlib
 import streamlit as st
 
 from hr_eval_engine import (
@@ -41,6 +42,13 @@ from hr_eval_engine import (
     parse_valid_score,
     split_manager_feedback,
 )
+import hr_eval_rpg as _hr_eval_rpg_mod
+
+if not hasattr(_hr_eval_rpg_mod, "render_mmorpg_character_sheet_html") or not hasattr(
+    _hr_eval_rpg_mod, "get_rpg_portrait_bytes"
+):
+    _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
+
 from hr_eval_rpg import (
     build_line_share_card_text,
     build_personal_archive_text,

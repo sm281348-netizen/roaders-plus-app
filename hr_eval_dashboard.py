@@ -17,6 +17,7 @@ hr_eval_dashboard.py
 
 import datetime
 import html
+import importlib
 import re
 import pandas as pd
 import plotly.express as px
@@ -49,6 +50,13 @@ from hr_eval_engine import (
     sync_eval_to_bonus_config,
     update_period_settings,
 )
+import hr_eval_rpg as _hr_eval_rpg_mod
+
+if not hasattr(_hr_eval_rpg_mod, "render_mmorpg_character_sheet_html") or not hasattr(
+    _hr_eval_rpg_mod, "render_guild_codex_html"
+):
+    _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
+
 from hr_eval_portal import render_evaluation_form_card, render_supervisor_calibration_strip
 from hr_eval_rpg import (
     compute_employee_rpg_profile,
