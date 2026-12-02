@@ -24,6 +24,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from hr_eval_engine import (
+    EMPLOYEE_ROSTER_COLS,
     append_eval_submission,
     archive_period_results,
     build_period_analytics_df,
@@ -32,13 +33,16 @@ from hr_eval_engine import (
     compile_period_state,
     excel_round,
     export_filled_hr_workbook,
+    get_interview_questions_for_emp,
     get_original_xlsx_for_period,
     initialize_or_import_period_from_xlsx,
     load_eval_archive,
     load_eval_logs,
     load_eval_periods_meta,
     load_eval_roster,
+    parse_interview_answers,
     parse_valid_score,
+    save_employees_dataframe,
     sync_eval_to_bonus_config,
     update_period_settings,
 )
@@ -697,6 +701,26 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                 },
             )
 
+            # 全館面談前思考題意見牆
+            st.divider()
+            st.markdown("##### 💡 全館同仁「面談前暖身思考題」意見牆（2027 營運優化提案彙整）")
+            iv_wall = df_ana[(df_ana["interview_q1"].astype(str).str.strip() != "") | (df_ana["interview_q2"].astype(str).str.strip() != "")].copy()
+            if iv_wall.empty:
+                st.caption("目前尚無同仁填寫面談前思考題；待同仁送出自評後，所有現場改善提案與跨部門卡點將自動彙整於此。")
+            else:
+                st.dataframe(
+                    iv_wall[["dept_short", "name", "eval_role", "interview_q1", "interview_q2"]],
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "dept_short": "部門",
+                        "name": "姓名",
+                        "eval_role": "職位",
+                        "interview_q1": "1️⃣ 明年最想先解決／優化的一件事",
+                        "interview_q2": "2️⃣ 專屬角色／跨部門思考回饋",
+                    },
+                )
+
     # --------------------------------------------------------------------------
     # Tab 4: 員工個人歷年考核檔案櫃（跨期成長曲線 + 14 題逐項強弱剖析）
     # --------------------------------------------------------------------------
@@ -710,6 +734,28 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
         d_emp = roster[dos_idx]
         d_eid = d_emp["emp_id"]
         d_state = compiled_map.get(d_eid, {})
+
+        # 0. 一對一面談前暖身筆記卡（同仁於自評表填寫之 1+1 思考題）
+        d_iv_qs = get_interview_questions_for_emp(d_emp, cur_meta.get("cutoff_date", "2026-12-31"))
+        d_iv_ans = parse_interview_answers(d_state.get("SELF"))
+        st.markdown(
+            f"""
+            <div style="background:#fffbeb;border:1px solid #fcd34d;border-left:5px solid #f59e0b;border-radius:12px;padding:14px 18px;margin:8px 0 14px 0;">
+                <div style="font-size:0.95rem;font-weight:800;color:#92400e;margin-bottom:6px;">
+                    💬 一對一面談前暖身筆記（{html.escape(d_emp['name'])} 自評時填寫・僅供面談聚焦）
+                </div>
+                <div style="font-size:0.86rem;color:#78350f;margin-bottom:4px;"><b>1️⃣【{html.escape(d_iv_qs[0]['tag'])}】{html.escape(d_iv_qs[0]['question'])}</b></div>
+                <div style="font-size:0.9rem;color:#1e293b;background:#ffffff;border-radius:8px;padding:8px 12px;margin-bottom:8px;border:1px solid #fde68a;">
+                    {html.escape(d_iv_ans['q1']) if d_iv_ans['q1'] else '<span style="color:#94a3b8;">（同仁尚未填寫此題）</span>'}
+                </div>
+                <div style="font-size:0.86rem;color:#78350f;margin-bottom:4px;"><b>2️⃣【{html.escape(d_iv_qs[1]['tag'])}】{html.escape(d_iv_qs[1]['question'])}</b></div>
+                <div style="font-size:0.9rem;color:#1e293b;background:#ffffff;border-radius:8px;padding:8px 12px;border:1px solid #fde68a;">
+                    {html.escape(d_iv_ans['q2']) if d_iv_ans['q2'] else '<span style="color:#94a3b8;">（同仁尚未填寫此題）</span>'}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
         # 1. 跨期成長曲線（結合 eval_final_archive 歷史期別 + 當期即時成績）
         hist_rows = []
@@ -889,3 +935,208 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                     st.success(f"🎉 {msg}\n\n請直接切換至隔壁『💰 獎金發放與試算系統』頁籤即可立即試算發放金額！")
                 else:
                     st.error(msg)
+
+
+# ==============================================================================
+# 升級版「📋 員工編制與薪資總覽」模組（支援正職/PT/留停分離、4 大進階欄位與雙擊編輯）
+# ==============================================================================
+def render_hr_employee_roster(df_emp: pd.DataFrame, clear_emp_cache_fn=None):
+    """獨立模組化員工名冊介面（取代 app.py 舊版靜態列表，避免主程式膨脹）"""
+    _inject_dashboard_css()
+
+    work_df = df_emp.copy() if (df_emp is not None and not df_emp.empty) else pd.DataFrame(columns=EMPLOYEE_ROSTER_COLS)
+    for col in EMPLOYEE_ROSTER_COLS:
+        if col not in work_df.columns:
+            work_df[col] = ""
+
+    work_df["employee_id"] = work_df["employee_id"].apply(clean_emp_id)
+    work_df = work_df[work_df["employee_id"] != ""].copy()
+    work_df["salary_num"] = pd.to_numeric(
+        work_df["salary"].astype(str).str.replace(",", "", regex=False), errors="coerce"
+    ).fillna(0).astype(int)
+
+    # 補齊 employment_type 預設推論（相容舊資料）
+    def _infer_emp_type(row):
+        et = str(row.get("employment_type") or "").strip()
+        if et in ("正職", "PT", "留停"):
+            return et
+        pos = str(row.get("position") or "").upper()
+        if "PT" in pos or (0 < row["salary_num"] < 1000):
+            return "PT"
+        return "正職"
+
+    work_df["employment_type"] = work_df.apply(_infer_emp_type, axis=1)
+
+    # 統計 KPI：僅將「正職（在職）」納入每月正職薪資總支出，自動排除 PT 與留停（如育嬰假）
+    ft_active = work_df[work_df["employment_type"] == "正職"]
+    on_leave = work_df[work_df["employment_type"] == "留停"]
+    pt_staff = work_df[work_df["employment_type"] == "PT"]
+    total_ft_salary = int(ft_active["salary_num"].sum())
+
+    # 檢查待補月薪的正職同仁（如新進建檔或 PT 轉正未補月薪）
+    need_sal = ft_active[ft_active["salary_num"] < 10000]["name"].tolist()
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(
+        f"""
+        <div class="hrd-kpi" style="border-top:4px solid #10b981;">
+            <div class="hrd-kpi-label">💰 在職正職每月薪資總支出</div>
+            <div class="hrd-kpi-val">NT$ {total_ft_salary:,}</div>
+            <div class="hrd-kpi-sub">已自動排除兼職 PT 與留停（育嬰假）人員</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    k2.markdown(
+        f"""
+        <div class="hrd-kpi" style="border-top:4px solid #3b82f6;">
+            <div class="hrd-kpi-label">👥 在職正職編制</div>
+            <div class="hrd-kpi-val">{len(ft_active)} 人</div>
+            <div class="hrd-kpi-sub">含館長、組長、副組長、職代與一線同仁</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    k3.markdown(
+        f"""
+        <div class="hrd-kpi" style="border-top:4px solid #f59e0b;">
+            <div class="hrd-kpi-label">⏸️ 留職停薪（如育嬰假）</div>
+            <div class="hrd-kpi-val">{len(on_leave)} 人</div>
+            <div class="hrd-kpi-sub">{'、'.join(on_leave['name'].tolist()) if not on_leave.empty else '目前無留停人員'}（暫不計入月薪）</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    k4.markdown(
+        f"""
+        <div class="hrd-kpi" style="border-top:4px solid #8b5cf6;">
+            <div class="hrd-kpi-label">⏱️ 時薪兼職（PT）</div>
+            <div class="hrd-kpi-val">{len(pt_staff)} 人</div>
+            <div class="hrd-kpi-sub">{'、'.join(pt_staff['name'].tolist()) if not pt_staff.empty else '目前無 PT 人員'}（不列入正職考核）</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if need_sal:
+        st.warning(
+            f"💡 **月薪待補提醒**：以下在職正職同仁的月薪目前為 `0` 或仍為時薪數值，請直接於下方表格雙擊「月薪／時薪」欄位補填後按儲存：**{'、'.join(need_sal)}**"
+        )
+
+    st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+
+    # 新增新進員工表單（含 4 個升級欄位）
+    with st.expander("➕ 新增新進員工資訊", expanded=False):
+        with st.form("add_employee_form_v2", clear_on_submit=True):
+            c1, c2, c3, c4 = st.columns(4)
+            new_id = c1.text_input("員工編號 (必填)")
+            new_name = c2.text_input("姓名 (必填)")
+            new_dept = c3.selectbox("所屬部門", ["路徒PLUS行旅站前館", "櫃檯", "房務", "工務", "The Peak"])
+            new_type = c4.selectbox("聘僱狀態", ["正職", "PT", "留停"])
+
+            c5, c6, c7, c8 = st.columns(4)
+            new_pos = c5.text_input("實務職位（獎金計點基準）", placeholder="例：櫃台員 / 副組長 / 職代")
+            new_otitle = c6.text_input("集團正式職稱", placeholder="例：高等專員 / 副房務長(副組長)")
+            new_salary = c7.number_input("月薪／時薪 (NT$)", min_value=0, step=1000)
+            new_start = c8.date_input("到職日", value=datetime.date.today())
+
+            c9, c10 = st.columns(2)
+            new_l1 = c9.text_input("第一層主管", placeholder="例：陳美蓁 / 蔡彤妤 / 余冠傑")
+            new_l2 = c10.text_input("第二層主管", placeholder="例：余冠傑 / 江佩如")
+
+            if st.form_submit_button("✅ 確認新增至雲端名冊", type="primary"):
+                nid = clean_emp_id(new_id)
+                if not nid or not new_name.strip():
+                    st.error("❌ 請填寫員工編號與姓名！")
+                elif nid in work_df["employee_id"].values:
+                    st.error("❌ 員工編號已存在，請檢查是否重覆。")
+                else:
+                    new_row = pd.DataFrame([{
+                        "employee_id": nid,
+                        "name": new_name.strip(),
+                        "dept": new_dept,
+                        "position": new_pos.strip(),
+                        "salary": int(new_salary),
+                        "start_date": new_start.strftime("%Y%m%d"),
+                        "official_title": new_otitle.strip() or new_pos.strip(),
+                        "l1_manager": new_l1.strip(),
+                        "l2_manager": new_l2.strip(),
+                        "employment_type": new_type,
+                    }])
+                    merged = pd.concat([work_df[EMPLOYEE_ROSTER_COLS], new_row], ignore_index=True)
+                    ok, msg = save_employees_dataframe(merged)
+                    if ok:
+                        if clear_emp_cache_fn:
+                            clear_emp_cache_fn()
+                        st.success(f"✅ 已新增同仁：{new_name.strip()}")
+                        st.rerun()
+                    else:
+                        st.error(msg)
+
+    # 篩選與雙擊即時編修員工總表
+    f1, f2, f3 = st.columns([1.2, 1.2, 1.6])
+    dept_list = ["全部部門"] + sorted(work_df["dept"].astype(str).unique().tolist())
+    sel_dept = f1.selectbox("篩選部門", options=dept_list, key="emp_roster_dept_f")
+    sel_et = f2.selectbox("篩選聘僱狀態", options=["全部狀態", "正職", "留停", "PT"], key="emp_roster_type_f")
+    q_kw = f3.text_input("🔍 搜尋姓名、工號或職稱", key="emp_roster_kw_f")
+
+    is_filtered = (sel_dept != "全部部門") or (sel_et != "全部狀態") or bool(q_kw.strip())
+    edit_source = work_df[EMPLOYEE_ROSTER_COLS].copy()
+    edit_source["salary"] = work_df["salary_num"]
+
+    if sel_dept != "全部部門":
+        edit_source = edit_source[edit_source["dept"] == sel_dept]
+    if sel_et != "全部狀態":
+        edit_source = edit_source[edit_source["employment_type"] == sel_et]
+    if q_kw.strip():
+        q = q_kw.strip()
+        edit_source = edit_source[
+            edit_source["name"].astype(str).str.contains(q, case=False, na=False)
+            | edit_source["employee_id"].astype(str).str.contains(q, case=False, na=False)
+            | edit_source["official_title"].astype(str).str.contains(q, case=False, na=False)
+        ]
+
+    st.caption("✏️ **支援雙擊表格直接修改**：可直接修改月薪、職位、正式職稱、直屬主管或切換「正職／留停／PT」（刪除列請取消篩選後於最左側勾選按 Delete），改完點擊下方儲存按鈕即同步至 Google Sheets。")
+    edited_roster = st.data_editor(
+        edit_source,
+        use_container_width=True,
+        hide_index=True,
+        num_rows="fixed" if is_filtered else "dynamic",
+        column_config={
+            "employee_id": st.column_config.TextColumn("工號", width="small"),
+            "name": st.column_config.TextColumn("姓名", width="small"),
+            "dept": st.column_config.SelectboxColumn("部門", options=["路徒PLUS行旅站前館", "櫃檯", "房務", "工務", "The Peak"]),
+            "position": st.column_config.TextColumn("實務職位(獎金基準)"),
+            "official_title": st.column_config.TextColumn("集團正式職稱"),
+            "salary": st.column_config.NumberColumn("月薪／時薪 (NT$)", format="NT$ %d", min_value=0, step=500),
+            "start_date": st.column_config.TextColumn("到職日 (YYYYMMDD)", width="small"),
+            "l1_manager": st.column_config.TextColumn("第一層主管", width="small"),
+            "l2_manager": st.column_config.TextColumn("第二層主管", width="small"),
+            "employment_type": st.column_config.SelectboxColumn("狀態", options=["正職", "留停", "PT"], width="small"),
+        },
+        key="hr_emp_roster_editor",
+    )
+
+    if st.button("💾 儲存員工名冊變更至雲端資料庫", type="primary", key="hr_emp_roster_save_btn"):
+        if is_filtered:
+            # 局部篩選編輯：僅合併更新被篩選出的 employee_id 列，保留其餘未顯示同仁
+            full_df = work_df[EMPLOYEE_ROSTER_COLS].copy()
+            full_df["salary"] = work_df["salary_num"]
+            upd_map = edited_roster.set_index("employee_id").to_dict("index")
+            for idx_r, row_r in full_df.iterrows():
+                eid_r = row_r["employee_id"]
+                if eid_r in upd_map:
+                    for c_k, v_k in upd_map[eid_r].items():
+                        full_df.at[idx_r, c_k] = v_k
+            to_save = full_df
+        else:
+            to_save = edited_roster.copy()
+
+        ok, msg = save_employees_dataframe(to_save)
+        if ok:
+            if clear_emp_cache_fn:
+                clear_emp_cache_fn()
+            st.success(f"✅ {msg}")
+            st.rerun()
+        else:
+            st.error(msg)

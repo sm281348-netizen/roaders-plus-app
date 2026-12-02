@@ -23,10 +23,13 @@ from hr_eval_engine import (
     compile_period_state,
     compute_final_manager_summary,
     compute_grade,
+    encode_interview_answers,
     excel_round,
+    get_interview_questions_for_emp,
     load_eval_logs,
     load_eval_periods_meta,
     load_eval_roster,
+    parse_interview_answers,
     parse_valid_score,
 )
 
@@ -377,10 +380,40 @@ def render_evaluation_form_card(
         unsafe_allow_html=True,
     )
 
-    # 三、主管反饋（僅 L1 / L2 顯示）
+    # 三、面談前暖身思考題（僅 SELF 顯示填寫；不計分、不回填人資 Excel，僅供館長一對一面談對焦）
     fb_cat_val = ""
     fb_txt_val = ""
+    iv_qs = get_interview_questions_for_emp(target_emp, period_meta.get("cutoff_date", "2026-12-31"))
+    saved_iv = parse_interview_answers(self_data)
+
+    if rater_tier == "SELF":
+        st.markdown("#### 💬 三、面談前先想想（不計分・與館長一對一面談聚焦話題）")
+        st.caption("這兩題**不會計入考核分數，也不會寫入人資紙本表單**；寫下幾句您的真實想法，面談時我們可以更聚焦聊聊！")
+        iv_q1_ans = st.text_area(
+            f"1️⃣【{iv_qs[0]['tag']}】{iv_qs[0]['question']}",
+            value=saved_iv["q1"],
+            height=90,
+            placeholder="寫下您最想優化的工作流程、工具或服務細節（1～3 句即可）...",
+            disabled=read_only,
+            key=f"{key_prefix}_{period}_{eid}_iv_q1",
+        )
+        iv_q2_ans = st.text_area(
+            f"2️⃣【{iv_qs[1]['tag']}】{iv_qs[1]['question']}",
+            value=saved_iv["q2"],
+            height=90,
+            placeholder="寫下日常交接、配合或團隊運作上的真實感受與想法...",
+            disabled=read_only,
+            key=f"{key_prefix}_{period}_{eid}_iv_q2",
+        )
+        fb_cat_val = "INTERVIEW_PREP"
+        fb_txt_val = encode_interview_answers(iv_q1_ans, iv_q2_ans)
+
+    # 三、主管反饋（僅 L1 / L2 顯示）
     if rater_tier in ("L1", "L2"):
+        if allow_gm_rec and (saved_iv["q1"] or saved_iv["q2"]):
+            with st.expander("💬 檢視該同仁填寫的「面談前暖身思考題」（館長參考）", expanded=False):
+                st.markdown(f"- **1️⃣ {iv_qs[0]['question']}**\n  > {saved_iv['q1'] or '（尚未填寫）'}")
+                st.markdown(f"- **2️⃣ {iv_qs[1]['question']}**\n  > {saved_iv['q2'] or '（尚未填寫）'}")
         st.markdown("#### 三、主管反饋（正式送出時為必填）")
         if rater_tier == "L2" and (l1_data.get("feedback_category") or l1_data.get("feedback_comment")):
             st.caption(

@@ -76,6 +76,100 @@ SCORE_ANCHORS_TEXT = (
     "`7.0–7.9` 符合標準 ｜ `6.0–6.9` 部分符合 ｜ `≤5.9` 大部分不符合/不足"
 )
 
+INTERVIEW_Q1_COMMON = (
+    "如果明年我們能先解決站前館一件事，讓你每天上班更順手、客人體驗更好，你會最想先改哪一件？"
+)
+
+
+def get_interview_questions_for_emp(emp: dict, cutoff_date_str: str = "2026-12-31") -> list[dict]:
+    """
+    依受評同仁之角色職級與到職年資，自動回傳「1＋1 面談前暖身思考題」：
+    - Q1：全館共通（一件最想優化的事）
+    - Q2：依「館長助理 → 部門主管／副組長 → 到職未滿一年新人 → 一線執行／職代」自動分層匹配
+    """
+    role = str(emp.get("eval_role") or "").strip()
+    hire_str = str(emp.get("hire_date") or "").strip()
+
+    is_new_hire = False
+    if hire_str:
+        try:
+            hd = pd.to_datetime(hire_str, errors="coerce")
+            cd = pd.to_datetime(cutoff_date_str or "2026-12-31", errors="coerce")
+            if pd.notna(hd) and pd.notna(cd) and (cd - hd).days < 365:
+                is_new_hire = True
+        except Exception:
+            pass
+
+    if "助理" in role:
+        q2_tag = "館長助理專屬"
+        q2_text = "這半年協助各類專案與數據彙整中，哪一類工作你覺得最有價值、明年想往更深入的方向負責？哪一類繁瑣作業值得簡化或自動化？"
+    elif any(k in role for k in ("主管", "副組長")):
+        q2_tag = "部門主管／副組長"
+        q2_text = "看整個部門明年上半年的運作，你覺得目前團隊最大的隱憂（人員或流程）是什麼？如果要推一項改善，需要館長給你什麼支持？"
+    elif role == "館長":
+        q2_tag = "館長年度聚焦"
+        q2_text = "展望明年上半年，站前館最優先突破的營運瓶頸與團隊培育重心是什麼？"
+    elif is_new_hire:
+        q2_tag = "到職未滿一年新人"
+        q2_text = "加入站前館這幾個月，有沒有哪件事跟你原本想像的最不一樣？目前還有哪個工作環節讓你覺得摸索起來最吃力？"
+    else:
+        q2_tag = "跨部門協作交接"
+        q2_text = "每天跟其他部門（櫃檯／房務／工務／餐飲）交接或互相支援時，哪一個環節最常讓你覺得資訊沒對上、或需要多花時間溝通？"
+
+    return [
+        {"key": "q1", "tag": "全館共通話題", "question": INTERVIEW_Q1_COMMON},
+        {"key": "q2", "tag": q2_tag, "question": q2_text},
+    ]
+
+
+def encode_interview_answers(q1_ans: str, q2_ans: str) -> str:
+    """將面談前思考題作答序列化存於 SELF 日誌的 feedback_comment（絕不寫入人資 Excel）"""
+    a1 = str(q1_ans or "").strip()
+    a2 = str(q2_ans or "").strip()
+    if not a1 and not a2:
+        return ""
+    return json.dumps({"q1": a1, "q2": a2}, ensure_ascii=False)
+
+
+def parse_interview_answers(self_tier_data: dict | None) -> dict:
+    """解析 SELF 紀錄中的面談思考題作答"""
+    raw = str((self_tier_data or {}).get("feedback_comment") or "").strip()
+    if not raw:
+        return {"q1": "", "q2": ""}
+    try:
+        obj = json.loads(raw)
+        if isinstance(obj, dict):
+            return {"q1": str(obj.get("q1", "") or ""), "q2": str(obj.get("q2", "") or "")}
+    except Exception:
+        pass
+    return {"q1": raw, "q2": ""}
+
+
+EMPLOYEE_ROSTER_COLS = [
+    "employee_id", "name", "dept", "position", "salary", "start_date",
+    "official_title", "l1_manager", "l2_manager", "employment_type",
+]
+
+
+def save_employees_dataframe(df_emp: pd.DataFrame) -> tuple[bool, str]:
+    """將人事概況升級版員工名冊（含職稱、直屬主管與正職/PT/留停狀態）安全寫回 employees 工作表"""
+    try:
+        sh = _get_station_gspread_spreadsheet()
+        ws = _ensure_worksheet(sh, "employees", EMPLOYEE_ROSTER_COLS, rows=120)
+        out_df = df_emp.copy()
+        for c in EMPLOYEE_ROSTER_COLS:
+            if c not in out_df.columns:
+                out_df[c] = ""
+        out_df["employee_id"] = out_df["employee_id"].apply(clean_emp_id)
+        out_df = out_df[out_df["employee_id"] != ""].copy()
+        out_df = out_df[EMPLOYEE_ROSTER_COLS].fillna("")
+        payload = [EMPLOYEE_ROSTER_COLS] + out_df.astype(str).values.tolist()
+        ws.clear()
+        ws.update(values=payload, range_name="A1", value_input_option="RAW")
+        return True, f"已成功更新 {len(out_df)} 筆員工資料至雲端名冊！"
+    except Exception as e:
+        return False, f"儲存員工名冊失敗：{e}"
+
 
 # ==============================================================================
 # 1. 精準數學與計分核心（100% 對齊 Excel ROUND 四捨五入）
@@ -953,6 +1047,7 @@ def build_period_analytics_df(roster: list[dict], compiled_map: dict) -> pd.Data
         else:
             stage = "⚪ 自評未交"
 
+        iv_ans = parse_interview_answers(s_d)
         rows.append({
             "seq": emp["seq"],
             "emp_id": eid,
@@ -976,6 +1071,8 @@ def build_period_analytics_df(roster: list[dict], compiled_map: dict) -> pd.Data
             "is_final": fin["is_final"],
             "grade": fin["grade"],
             "self_mgr_gap": gap,
+            "interview_q1": iv_ans["q1"],
+            "interview_q2": iv_ans["q2"],
             "l1_feedback_cat": l1_d.get("feedback_category", ""),
             "l1_feedback_text": l1_d.get("feedback_comment", ""),
             "l2_feedback_cat": l2_d.get("feedback_category", ""),
