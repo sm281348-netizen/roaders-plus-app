@@ -50,7 +50,12 @@ from hr_eval_engine import (
     update_period_settings,
 )
 from hr_eval_portal import render_evaluation_form_card, render_supervisor_calibration_strip
-from hr_eval_rpg import compute_employee_rpg_profile, compute_guild_distribution
+from hr_eval_rpg import (
+    compute_employee_rpg_profile,
+    compute_guild_distribution,
+    render_guild_codex_html,
+    render_mmorpg_character_sheet_html,
+)
 from hr_eval_subitems import get_subitems_for_kpi
 
 
@@ -609,13 +614,24 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
             rpg_map[r_emp["emp_id"]] = f"{rp['class_name']} (Lv.{rp['level']})" if rp else "尚未解鎖"
 
         guild_info = compute_guild_distribution(roster, compiled_map, cutoff_str)
-        if guild_info["unlocked_total"] > 0:
-            st.markdown(f"##### 🛡️ 站前館冒險者公會角色分布（目前已解鎖 {guild_info['unlocked_total']} / {guild_info['roster_total']} 位）")
-            g_cols = st.columns(4)
-            for idx_g, g_row in enumerate(guild_info["rows"]):
-                with g_cols[idx_g % 4]:
-                    st.metric(f"{g_row['class_name']} ({g_row['class_code']})", f"{g_row['count']} 人")
-            st.divider()
+        preview_all_color = st.toggle(
+            "顯示 8 大職業全彩立繪預覽（未解鎖職業預設呈現灰階剪影）",
+            value=(guild_info["unlocked_total"] == 0),
+            key="hrd_guild_color_preview",
+        )
+        if preview_all_color:
+            preview_guild = {
+                **guild_info,
+                "rows": [{**r, "count": max(1, r["count"])} for r in guild_info["rows"]],
+            }
+            # 仍保留真實人數標籤，僅將預覽切換為全彩立繪
+            for orig_r, prev_r in zip(guild_info["rows"], preview_guild["rows"]):
+                prev_r["_force_color"] = True
+                prev_r["count"] = orig_r["count"]
+            st.markdown(render_guild_codex_html(preview_guild), unsafe_allow_html=True)
+        else:
+            st.markdown(render_guild_codex_html(guild_info), unsafe_allow_html=True)
+        st.divider()
 
         scored_df = df_ana.dropna(subset=["self_total", "mgr_avg"], how="all").copy()
         if scored_df.empty:
@@ -905,6 +921,11 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
             """,
             unsafe_allow_html=True,
         )
+
+        # 🛡️ 檢視同仁專屬 MMORPG 冒險者角色介面（方便館長面談破冰與全館角色圖鑑預覽）
+        if d_rpg:
+            with st.expander(f"🛡️ 展開檢視：{d_emp['name']} 的專屬冒險者角色介面（{d_rpg['class_name']} · Lv.{d_rpg['level']}）", expanded=False):
+                st.markdown(render_mmorpg_character_sheet_html(sel_period, d_emp, d_rpg), unsafe_allow_html=True)
 
         # 🔒 館長專屬「私密面談筆記欄」（絕不外流、不寫入人資 Excel，僅館長後台可見）
         with st.expander(f"🔒 館長專屬私密面談筆記（僅館長可見・不進人資 Excel｜{d_emp['name']}）", expanded=bool((d_state.get("GM_NOTE") or {}).get("feedback_comment"))):

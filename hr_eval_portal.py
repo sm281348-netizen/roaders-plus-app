@@ -46,6 +46,9 @@ from hr_eval_rpg import (
     build_personal_archive_text,
     compute_employee_rpg_profile,
     compute_guild_distribution,
+    get_rpg_portrait_bytes,
+    render_guild_codex_html,
+    render_mmorpg_character_sheet_html,
 )
 from hr_eval_subitems import (
     MANAGER_SCORE_OPTIONS,
@@ -421,7 +424,15 @@ def _render_self_result_and_rpg_panel(
     s_tot = self_d.get("total_score")
     fin = compute_final_manager_summary(l1_d.get("total_score"), l2_d.get("total_score"), target_emp.get("l2_manager", ""))
 
-    # 1. 個人分數回顧（含主管完評後可回查綜合核定分數）
+    # 1. 專屬 MMORPG 遊戲角色資訊介面（含繪製立繪、等級 EXP、專屬武裝、雙主動技與四維能力面板）
+    rpg_prof = compute_employee_rpg_profile(target_emp, self_d, cutoff_date)
+    if rpg_prof:
+        st.markdown(
+            render_mmorpg_character_sheet_html(period, target_emp, rpg_prof),
+            unsafe_allow_html=True,
+        )
+
+    # 2. 個人分數回顧（含主管完評後可回查綜合核定分數）
     s_disp = f"{s_tot:.1f} 分" if s_tot is not None else "—"
     if fin["is_final"] or is_period_locked:
         if fin["mgr_avg"] is not None:
@@ -452,63 +463,11 @@ def _render_self_result_and_rpg_panel(
         unsafe_allow_html=True,
     )
 
-    # 2. 專屬冒險者角色卡（依部門、職位、年資與 14 題量化指標判定）
-    rpg_prof = compute_employee_rpg_profile(target_emp, self_d, cutoff_date)
-    if rpg_prof:
-        stat_rows_html = []
-        for s_lbl, s_val in rpg_prof["stats"].items():
-            pct = max(8, min(100, int(s_val)))
-            stat_rows_html.append(
-                f"<div class='ev-stat-row'>"
-                f"<span>{html.escape(s_lbl)}</span>"
-                f"<div class='ev-stat-track'><div class='ev-stat-fill' style='width:{pct}%;'></div></div>"
-                f"<span style='text-align:right;font-weight:600;'>{s_val}</span>"
-                f"</div>"
-            )
-        skills_str = "、".join(rpg_prof["top2_skills"]) if rpg_prof["top2_skills"] else "全能實戰"
-        st.markdown(
-            f"""
-            <div class="ev-rpg-card">
-                <div class="ev-rpg-top">
-                    <span>站前館專屬角色解鎖</span>
-                    <span>Lv.{rpg_prof['level']} · {html.escape(target_emp['dept_short'])}</span>
-                </div>
-                <div class="ev-rpg-name">
-                    {html.escape(rpg_prof['class_name'])}
-                    <span class="ev-rpg-code">{html.escape(rpg_prof['class_en'])} / {html.escape(rpg_prof['class_code'])}</span>
-                </div>
-                <div class="ev-rpg-tag">{html.escape(rpg_prof['tagline'])}</div>
-                <div class="ev-rpg-meta">核心特質：{html.escape(rpg_prof['trait'])}<br/>代表強項：{html.escape(skills_str)}</div>
-                {''.join(stat_rows_html)}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    # 3. 全館角色人數統計（可隨時刷新看全館各角色已解鎖人數，零個人隱私外洩）
+    # 3. 全館冒險者公會立繪圖鑑與即時人數（可隨時刷新，零個人隱私外洩）
     if full_roster and full_compiled_map is not None:
         guild = compute_guild_distribution(full_roster, full_compiled_map, cutoff_date)
         my_cls_id = rpg_prof["class_id"] if rpg_prof else ""
-        cells = []
-        for r in guild["rows"]:
-            is_me = (r["class_id"] == my_cls_id)
-            me_cls = " ev-guild-cell-me" if is_me else ""
-            me_lbl = " · 你" if is_me else ""
-            cells.append(
-                f"<div class='ev-guild-cell{me_cls}'>"
-                f"<div><div class='ev-guild-nm'>{html.escape(r['class_name'])}</div>"
-                f"<div class='ev-guild-cd'>{html.escape(r['class_code'])}{me_lbl}</div></div>"
-                f"<div class='ev-guild-cnt'>{r['count']} 人</div>"
-                f"</div>"
-            )
-        st.markdown(
-            f"<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;'>"
-            f"<span style='font-size:0.94rem;font-weight:700;'>全館角色集結現況</span>"
-            f"<span style='font-size:0.8rem;opacity:0.68;'>已解鎖 {guild['unlocked_total']} / {guild['roster_total']} 人</span>"
-            f"</div>"
-            f"<div class='ev-guild-grid'>{''.join(cells)}</div>",
-            unsafe_allow_html=True,
-        )
+        st.markdown(render_guild_codex_html(guild, my_cls_id), unsafe_allow_html=True)
         if st.button("重新整理全館各角色人數", key=f"{key_prefix}_{period}_{eid}_refresh_guild", use_container_width=True):
             clear_eval_caches()
             st.rerun()
@@ -519,9 +478,19 @@ def _render_self_result_and_rpg_panel(
     share_tab, archive_tab = st.tabs(["複製角色卡貼到 LINE", "個人完整分數存檔"])
     with share_tab:
         if rpg_prof:
-            st.caption("不含分數，點選右上角複製按鈕即可貼到 LINE 群組與夥伴分享。")
+            st.caption("不含分數，點右上角複製鈕即可貼到 LINE 群組與夥伴分享；也可直接截圖上方角色介面或下載立繪。")
             share_txt = build_line_share_card_text(period, target_emp, rpg_prof)
             st.code(share_txt, language=None)
+            portrait_bytes = get_rpg_portrait_bytes(rpg_prof["class_id"], thumb=False)
+            if portrait_bytes:
+                st.download_button(
+                    label=f"下載「{rpg_prof['class_name']}」專屬角色立繪",
+                    data=portrait_bytes,
+                    file_name=f"{target_emp['name']}_{rpg_prof['class_name']}_角色立繪.webp",
+                    mime="image/webp",
+                    use_container_width=True,
+                    key=f"{key_prefix}_{period}_{eid}_dl_portrait",
+                )
     with archive_tab:
         st.caption("點右上角複製可貼到 LINE 記事本，或下載文字檔留存（主管完評後將同步顯示綜合分數）。")
         archive_txt = build_personal_archive_text(
