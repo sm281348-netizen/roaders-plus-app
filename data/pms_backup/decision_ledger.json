@@ -9,6 +9,16 @@
       "warned_sold": 98,
       "warned_rem": 27,
       "warned_note": "距入住 1 天尚餘 27 間（住房率 78.4%），但標準掛牌價仍高於平常週二 +28%，建議臨期局部房型去化。"
+    },
+    {
+      "warned_on": "2026-12-02",
+      "stay_date": "2026-12-04",
+      "type": "last_minute_soft",
+      "title": "12-04 臨期空房偏高預警",
+      "warned_occ": 84.7,
+      "warned_sold": 105,
+      "warned_rem": 19,
+      "warned_note": "距入住 2 天尚餘 19 間（住房率 84.7%），建議臨期局部房型去化。"
     }
   ]
 }
