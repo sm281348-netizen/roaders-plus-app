@@ -44,9 +44,7 @@ from hr_eval_engine import (
 )
 import hr_eval_rpg as _hr_eval_rpg_mod
 
-if not hasattr(_hr_eval_rpg_mod, "render_mmorpg_character_sheet_html") or not hasattr(
-    _hr_eval_rpg_mod, "get_rpg_portrait_bytes"
-):
+if getattr(_hr_eval_rpg_mod, "_RPG_UI_VERSION", "") != "v4.2":
     _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
 
 from hr_eval_rpg import (

@@ -28,6 +28,7 @@ from hr_eval_subitems import get_subitems_for_kpi
 
 
 _ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "rpg_classes")
+_RPG_UI_VERSION = "v4.2"
 
 # 8 大經典正向 RPG 職業定義（含立繪檔案代號、專屬色光、武裝與職業天賦）
 RPG_CLASSES = [
@@ -406,24 +407,19 @@ def render_mmorpg_character_sheet_html(period: str, emp: dict, rpg_prof: dict) -
             f"</div>"
         )
 
-    return f"""
+    raw_html = f"""
     <div style="background:linear-gradient(155deg,#090f1d 0%,#121c30 58%,#0b1324 100%);
                 border:1px solid rgba(229,184,92,0.42);border-radius:16px;padding:16px;margin:10px 0 14px 0;
                 box-shadow:0 14px 36px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);color:#f8fafc;">
-        <!-- Top MMORPG Window Bar -->
         <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:14px;
                     border-bottom:1px solid rgba(229,184,92,0.22);font-size:0.74rem;letter-spacing:1.2px;">
             <span style="color:#e5b85c;font-weight:700;">CHARACTER STATUS · 站前館公會</span>
             <span style="color:#94a3b8;">{html.escape(period)}</span>
         </div>
-
-        <!-- Responsive 2-Column Character Body -->
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;align-items:stretch;">
-            <!-- Left: Character Portrait Stage -->
             <div style="position:relative;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:390px;width:100%;
                         border:1px solid {accent}88;background:#0b1120;box-shadow:0 0 22px {accent}28;">
                 {img_tag}
-                <!-- Top Floating Badges -->
                 <div style="position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:center;">
                     <span style="background:rgba(9,15,29,0.82);backdrop-filter:blur(6px);border:1px solid {accent};
                                  color:#f8fafc;font-size:0.82rem;font-weight:800;padding:3px 10px;border-radius:999px;">
@@ -434,7 +430,6 @@ def render_mmorpg_character_sheet_html(period: str, emp: dict, rpg_prof: dict) -
                         {html.escape(rpg_prof['class_code'])}
                     </span>
                 </div>
-                <!-- Bottom Nameplate & EXP Bar Overlay -->
                 <div style="position:absolute;left:0;right:0;bottom:0;padding:28px 12px 10px 12px;
                             background:linear-gradient(180deg,rgba(9,15,29,0) 0%,rgba(9,15,29,0.88) 45%,rgba(9,15,29,0.97) 100%);">
                     <div style="display:flex;justify-content:space-between;align-items:baseline;">
@@ -450,8 +445,6 @@ def render_mmorpg_character_sheet_html(period: str, emp: dict, rpg_prof: dict) -
                     </div>
                 </div>
             </div>
-
-            <!-- Right: Class Info, Equipment, Skills & Attributes -->
             <div style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
                 <div>
                     <div style="font-size:0.72rem;letter-spacing:1.4px;color:{accent};font-weight:700;text-transform:uppercase;">
@@ -464,8 +457,6 @@ def render_mmorpg_character_sheet_html(period: str, emp: dict, rpg_prof: dict) -
                         {html.escape(rpg_prof['tagline'])}
                     </div>
                 </div>
-
-                <!-- Equipment & Passive -->
                 <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:10px 12px;">
                     <div style="font-size:0.7rem;letter-spacing:1px;color:#94a3b8;font-weight:700;margin-bottom:6px;">EQUIPMENT &amp; PASSIVE</div>
                     <div style="font-size:0.82rem;color:#e2e8f0;margin-bottom:4px;">
@@ -475,16 +466,12 @@ def render_mmorpg_character_sheet_html(period: str, emp: dict, rpg_prof: dict) -
                         <span style="color:#94a3b8;">職業天賦：</span><b style="color:{accent};">【{html.escape(rpg_prof['passive'])}】</b>{html.escape(rpg_prof['trait'])}
                     </div>
                 </div>
-
-                <!-- Equipped Top-2 Skills -->
                 <div>
                     <div style="font-size:0.7rem;letter-spacing:1px;color:#94a3b8;font-weight:700;margin-bottom:6px;">EQUIPPED SKILLS · 個人最強雙技能</div>
                     <div style="display:grid;grid-template-columns:1fr;gap:6px;">
                         {''.join(skill_slots_html)}
                     </div>
                 </div>
-
-                <!-- 4-Axis Attributes -->
                 <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.09);border-radius:10px;padding:10px 12px;">
                     <div style="font-size:0.7rem;letter-spacing:1px;color:#94a3b8;font-weight:700;margin-bottom:4px;">ATTRIBUTES · 角色能力面板</div>
                     {''.join(stat_bars_html)}
@@ -493,6 +480,7 @@ def render_mmorpg_character_sheet_html(period: str, emp: dict, rpg_prof: dict) -
         </div>
     </div>
     """
+    return "\n".join(line.strip() for line in raw_html.splitlines() if line.strip())
 
 
 def render_guild_codex_html(guild_info: dict, my_class_id: str = "") -> str:
@@ -527,20 +515,20 @@ def render_guild_codex_html(guild_info: dict, my_class_id: str = "") -> str:
 
         cards.append(
             f"<div style='background:#0d1526;border:{border_css};border-radius:11px;overflow:hidden;{glow_css}'>"
-            f"  <div style='position:relative;aspect-ratio:1/1;background:#090f1d;overflow:hidden;'>"
-            f"    {img_tag}{me_badge}"
-            f"    <span style='position:absolute;bottom:5px;right:5px;background:rgba(9,15,29,0.84);"
-            f"          border:1px solid rgba(255,255,255,0.16);color:{cnt_color};font-size:0.74rem;font-weight:800;"
-            f"          padding:2px 7px;border-radius:999px;'>{cnt} 人</span>"
-            f"  </div>"
-            f"  <div style='padding:7px 9px;'>"
-            f"    <div style='font-size:0.83rem;font-weight:700;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>{html.escape(r['class_name'])}</div>"
-            f"    <div style='font-size:0.68rem;color:#94a3b8;letter-spacing:0.5px;'>{html.escape(r['class_en'])} · {html.escape(r['class_code'])}</div>"
-            f"  </div>"
+            f"<div style='position:relative;aspect-ratio:1/1;background:#090f1d;overflow:hidden;'>"
+            f"{img_tag}{me_badge}"
+            f"<span style='position:absolute;bottom:5px;right:5px;background:rgba(9,15,29,0.84);"
+            f"border:1px solid rgba(255,255,255,0.16);color:{cnt_color};font-size:0.74rem;font-weight:800;"
+            f"padding:2px 7px;border-radius:999px;'>{cnt} 人</span>"
+            f"</div>"
+            f"<div style='padding:7px 9px;'>"
+            f"<div style='font-size:0.83rem;font-weight:700;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'>{html.escape(r['class_name'])}</div>"
+            f"<div style='font-size:0.68rem;color:#94a3b8;letter-spacing:0.5px;'>{html.escape(r['class_en'])} · {html.escape(r['class_code'])}</div>"
+            f"</div>"
             f"</div>"
         )
 
-    return f"""
+    raw_codex = f"""
     <div style="background:linear-gradient(180deg,#0b1120 0%,#0f172a 100%);border:1px solid rgba(229,184,92,0.28);
                 border-radius:14px;padding:14px 14px 16px 14px;margin:10px 0 12px 0;color:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;">
@@ -552,6 +540,7 @@ def render_guild_codex_html(guild_info: dict, my_class_id: str = "") -> str:
         </div>
     </div>
     """
+    return "\n".join(line.strip() for line in raw_codex.splitlines() if line.strip())
 
 
 def build_line_share_card_text(period: str, emp: dict, rpg_profile: dict) -> str:
