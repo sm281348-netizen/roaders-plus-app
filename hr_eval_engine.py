@@ -861,7 +861,7 @@ def export_filled_hr_workbook(
                 ws[coord].value = _clean_excel_number(val)
 
         if latest_date:
-            ws["D8"].value = latest_date
+            ws["E8"].value = latest_date
 
         # 第一層與第二層主管反饋
         l1_data = st_rec.get("L1") or {}
