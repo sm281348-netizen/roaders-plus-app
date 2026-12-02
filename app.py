@@ -1252,7 +1252,7 @@ elif _qp_view == "mobile":
 
 # 設定頁面資訊
 st.set_page_config(
-    page_title="路徒Plus行旅站前館｜員工績效考核" if _qp_mode == "eval" else "路徒Plus行旅站前館營運日誌",
+    page_title="路徒Plus站前館",
     layout="wide",
     initial_sidebar_state="collapsed" if (st.session_state.get("ui_mode") == "mobile" or _qp_mode == "eval") else "auto",
 )
