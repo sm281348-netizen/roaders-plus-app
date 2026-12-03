@@ -1388,9 +1388,18 @@ def initialize_or_import_period_from_xlsx(
     try:
         parsed = parse_hr_eval_workbook(xlsx_bytes)
         period = str(override_period or parsed["period"]).strip()
-        roster = parsed["roster"]
-        for r in roster:
+        cutoff_ts = pd.to_datetime(parsed.get("cutoff_date") or "2026-12-31", errors="coerce")
+
+        # 依公司制度自動過濾考核截止日前到職未滿 6 個月（< 180 天）之同仁（如楊嘉茵 2026-07-15）
+        roster = []
+        skipped_under_6m = []
+        for r in parsed["roster"]:
             r["period"] = period
+            hd_ts = pd.to_datetime(r.get("hire_date", ""), errors="coerce")
+            if pd.notna(cutoff_ts) and pd.notna(hd_ts) and (cutoff_ts - hd_ts).days < 180:
+                skipped_under_6m.append(f"{r['name']}({(cutoff_ts - hd_ts).days}天)")
+                continue
+            roster.append(r)
 
         # 本地快取備份一份原版 .xlsx
         os.makedirs(LOCAL_CACHE_DIR, exist_ok=True)
@@ -1444,9 +1453,10 @@ def initialize_or_import_period_from_xlsx(
         ws_meta.clear()
         ws_meta.update(values=final_meta_matrix, range_name="A1", value_input_option="RAW")
 
-        # 2. 更新 Roster（保留既有員工自訂 PIN 碼）
+        # 2. 更新 Roster（保留既有員工自訂 PIN 碼，以及館長已手動調整之考核職位／題綱覆寫，避免重匯總部檔時洗回舊職位）
         ros_rows = ws_ros.get_all_values()
         existing_pins = {}
+        existing_overrides = {}
         keep_ros_rows = [ROSTER_COLS]
         for rr in ros_rows[1:]:
             if not any(rr):
@@ -1454,8 +1464,12 @@ def initialize_or_import_period_from_xlsx(
             if str(rr[0]).strip() == period:
                 eid_old = clean_emp_id(rr[3] if len(rr) > 3 else "")
                 pin_old = str(rr[12] if len(rr) > 12 else "").strip()
+                role_old = str(rr[8] if len(rr) > 8 else "").strip()
+                schema_old = str(rr[13] if len(rr) > 13 else "").strip()
                 if eid_old and pin_old:
                     existing_pins[eid_old] = pin_old
+                if eid_old and role_old and schema_old:
+                    existing_overrides[eid_old] = (role_old, schema_old)
             else:
                 keep_ros_rows.append(rr[:len(ROSTER_COLS)] + [""] * max(0, len(ROSTER_COLS) - len(rr)))
 
@@ -1463,6 +1477,18 @@ def initialize_or_import_period_from_xlsx(
             eid = r["emp_id"]
             pin_final = existing_pins.get(eid) or r["pin_code"]
             r["pin_code"] = pin_final
+            role_final = r["eval_role"]
+            schema_json_final = json.dumps(r["items_schema"], ensure_ascii=False)
+            if eid in existing_overrides:
+                ov_role, ov_schema = existing_overrides[eid]
+                if ov_role != r["eval_role"]:
+                    try:
+                        r["items_schema"] = json.loads(ov_schema)
+                        role_final = ov_role
+                        r["eval_role"] = ov_role
+                        schema_json_final = ov_schema
+                    except Exception:
+                        pass
             keep_ros_rows.append([
                 period,
                 r["seq"],
@@ -1472,12 +1498,12 @@ def initialize_or_import_period_from_xlsx(
                 r["dept"],
                 r["dept_short"],
                 r["title"],
-                r["eval_role"],
+                role_final,
                 r["hire_date"],
                 r["l1_manager"],
                 r["l2_manager"],
                 pin_final,
-                json.dumps(r["items_schema"], ensure_ascii=False),
+                schema_json_final,
             ])
         ws_ros.clear()
         ws_ros.update(values=keep_ros_rows, range_name="A1", value_input_option="RAW")
@@ -1536,7 +1562,8 @@ def initialize_or_import_period_from_xlsx(
             "imported_logs_count": imported_cnt,
             "hq_accounts": hq_accounts,
         }
-        return True, f"成功建立/更新「{period}」考核名單（共 {len(roster)} 人，自動吸回 {imported_cnt} 筆既有評核紀錄）", summary
+        skip_6m_msg = f"；已自動排除未滿 6 個月不具考核資格：{', '.join(skipped_under_6m)}" if skipped_under_6m else ""
+        return True, f"成功建立/更新「{period}」考核名單（共 {len(roster)} 人，自動吸回 {imported_cnt} 筆既有評核紀錄{skip_6m_msg}）", summary
     except Exception as e:
         return False, f"匯入失敗：{e}", {}
 
