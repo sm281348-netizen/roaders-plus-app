@@ -1171,6 +1171,26 @@ def render_hr_employee_roster(df_emp: pd.DataFrame, clear_emp_cache_fn=None):
 
     work_df["employee_id"] = work_df["employee_id"].apply(clean_emp_id)
     work_df = work_df[work_df["employee_id"] != ""].copy()
+
+    # 強制正規化所有文字欄位為乾淨字串，避免 Google Sheets 讀入之 int64/float64 (如 start_date=20240815 或全空欄 NaN) 觸發 st.data_editor TextColumn 型別衝突
+    def _clean_text_cell(v) -> str:
+        if pd.isna(v) or v is None:
+            return ""
+        s = str(v).strip()
+        if s.lower() in ("nan", "none"):
+            return ""
+        return s
+
+    def _clean_date_str(v) -> str:
+        s = _clean_text_cell(v)
+        if re.fullmatch(r"\d+\.0+", s):
+            return s.split(".", 1)[0]
+        return s
+
+    for _tc in ("name", "dept", "position", "official_title", "l1_manager", "l2_manager", "employment_type"):
+        work_df[_tc] = work_df[_tc].apply(_clean_text_cell).astype(str)
+    work_df["start_date"] = work_df["start_date"].apply(_clean_date_str).astype(str)
+
     work_df["salary_num"] = pd.to_numeric(
         work_df["salary"].astype(str).str.replace(",", "", regex=False), errors="coerce"
     ).fillna(0).astype(int)
@@ -1302,7 +1322,14 @@ def render_hr_employee_roster(df_emp: pd.DataFrame, clear_emp_cache_fn=None):
 
     is_filtered = (sel_dept != "全部部門") or (sel_et != "全部狀態") or bool(q_kw.strip())
     edit_source = work_df[EMPLOYEE_ROSTER_COLS].copy()
-    edit_source["salary"] = work_df["salary_num"]
+    edit_source["salary"] = work_df["salary_num"].astype(int)
+    for _tc in ("employee_id", "name", "dept", "position", "official_title", "start_date", "l1_manager", "l2_manager", "employment_type"):
+        edit_source[_tc] = edit_source[_tc].fillna("").astype(str)
+
+    dept_options = ["路徒PLUS行旅站前館", "櫃檯", "房務", "工務", "The Peak"]
+    for _d in work_df["dept"].unique().tolist():
+        if _d and _d not in dept_options:
+            dept_options.append(_d)
 
     if sel_dept != "全部部門":
         edit_source = edit_source[edit_source["dept"] == sel_dept]
@@ -1325,7 +1352,7 @@ def render_hr_employee_roster(df_emp: pd.DataFrame, clear_emp_cache_fn=None):
         column_config={
             "employee_id": st.column_config.TextColumn("工號", width="small"),
             "name": st.column_config.TextColumn("姓名", width="small"),
-            "dept": st.column_config.SelectboxColumn("部門", options=["路徒PLUS行旅站前館", "櫃檯", "房務", "工務", "The Peak"]),
+            "dept": st.column_config.SelectboxColumn("部門", options=dept_options),
             "position": st.column_config.TextColumn("實務職位(獎金基準)"),
             "official_title": st.column_config.TextColumn("集團正式職稱"),
             "salary": st.column_config.NumberColumn("月薪／時薪 (NT$)", format="NT$ %d", min_value=0, step=500),
