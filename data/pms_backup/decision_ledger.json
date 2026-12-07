@@ -29,6 +29,16 @@
       "warned_sold": 100,
       "warned_rem": 18,
       "warned_note": "距入住 2 天尚餘 18 間（住房率 84.7%），建議臨期局部房型去化。"
+    },
+    {
+      "warned_on": "2026-12-07",
+      "stay_date": "2026-12-08",
+      "type": "last_minute_soft",
+      "title": "12-08 臨期空房偏高預警",
+      "warned_occ": 84.9,
+      "warned_sold": 101,
+      "warned_rem": 18,
+      "warned_note": "距入住 1 天尚餘 18 間（住房率 84.9%），建議臨期局部房型去化。"
     }
   ]
 }
