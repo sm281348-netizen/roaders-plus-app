@@ -212,6 +212,7 @@ def push_to_cloud_git():
             "fb_purchase_extractor.py",
             "fb_purchase_sync.py",
             "pms_fnb_extractor.py",
+            "pms_nationality_sync.py",
             "sync_supplier_prices.py",
             "hk_purchase_extractor.py",
             "hk_purchase_sync.py"
@@ -264,6 +265,13 @@ def main():
         run_fnb_scheduled_sync()
     except Exception as e_fnb:
         logger.error(f"[FAIL] F&B 附加服務同步發生例外: {e_fnb}", exc_info=True)
+
+    # 執行雙館金旭國籍客源 (HTMSB + HTTB 唯讀) 全自動同步（寫入本地雲端快照 + 增量回寫 Google Sheets）
+    try:
+        from pms_nationality_sync import run_nationality_scheduled_sync
+        run_nationality_scheduled_sync(hotels=hotels, write_gsheets=True)
+    except Exception as e_nat:
+        logger.error(f"[FAIL] 雙館國籍客源同步發生例外: {e_nat}", exc_info=True)
 
     # 執行餐飲請購單 (The Peak 與 4F 餐車) 自動比對與雲端同步
     try:
