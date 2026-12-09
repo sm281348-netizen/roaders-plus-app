@@ -1520,6 +1520,36 @@ def _get_cached_sheet_v3(worksheet, hotel_type=""):
                                 df = df_eis[[col_ym, '項目', '本月實際']]
                 except Exception:
                     pass
+
+        elif worksheet == "nationality_report":
+            nat_file = os.path.join(base_dir, "data", "pms_backup", f"{h_tag}_nationality.csv")
+            if os.path.exists(nat_file):
+                df_nat = pd.read_csv(nat_file, dtype={"date": str, "nation": str})
+                if not df_nat.empty:
+                    df_nat.columns = [str(c).strip().lower() for c in df_nat.columns]
+                    df_nat = df_nat.loc[:, ~df_nat.columns.duplicated()]
+                    if "date" in df_nat.columns:
+                        df_nat["date"] = df_nat["date"].astype(str).str.strip().str.replace(".0", "", regex=False).str[:6]
+                        new_yms = set(df_nat["date"].unique()) - {"", "nan", "None"}
+                        if df is not None and not df.empty:
+                            df.columns = [str(c).strip().lower() for c in df.columns]
+                            df = df.loc[:, ~df.columns.duplicated()]
+                            if "date" in df.columns:
+                                _d_ff = (
+                                    df["date"].astype(str).str.strip()
+                                    .str.replace(".0", "", regex=False)
+                                    .str.replace("-", "", regex=False)
+                                    .str.replace("/", "", regex=False)
+                                    .replace({"": pd.NA, "nan": pd.NA, "None": pd.NA})
+                                    .ffill().fillna("").str[:6]
+                                )
+                                df["date"] = _d_ff
+                                df_clean = df[~df["date"].isin(new_yms)]
+                                df = pd.concat([df_clean, df_nat], ignore_index=True)
+                            else:
+                                df = df_nat
+                        else:
+                            df = df_nat
     except Exception:
         pass
 
@@ -9029,37 +9059,6 @@ if selected_page == "🛒 菜價分析":
         if filter_option == "⭐ 經常性請購":
             latest_df = latest_df[latest_df['_is_frequent']].copy()
         elif filter_option != "📋 所有品項" and 'ytd_max' in latest_df.columns:
-            is_high = (latest_df['price'] >= latest_df['ytd_max']) & (latest_df['ytd_max'] > latest_df['ytd_min'])
-            is_low = (latest_df['price'] <= latest_df['ytd_min']) & (latest_df['ytd_max'] > latest_df['ytd_min'])
-            if filter_option == "🚨 歷史高點":
-                latest_df = latest_df[is_high]
-            elif filter_option == "✅ 歷史低點":
-                latest_df = latest_df[is_low]
-            elif filter_option == "─ 正常區間":
-                latest_df = latest_df[~(is_high | is_low)]
-
-        # 3. 套用最低請購次數篩選
-        if min_freq > 0:
-            latest_df = latest_df[latest_df['請購次數'] >= min_freq]
-
-        # 4. 套用排序
-        if sort_option == "📦 請購頻率：由高至低":
-            latest_df = latest_df.sort_values('請購次數', ascending=False)
-        elif sort_option == "💰 本期單價：由高至低":
-            latest_df = latest_df.sort_values('price', ascending=False)
-        elif sort_option == "💰 本期單價：由低至高":
-            latest_df = latest_df.sort_values('price', ascending=True)
-        elif "漲幅：由高至低" in sort_option and 'change_pct' in latest_df.columns:
-            latest_df = latest_df.sort_values('change_pct', ascending=False)
-        elif "跌幅：由低至高" in sort_option and 'change_pct' in latest_df.columns:
-            latest_df = latest_df.sort_values('change_pct', ascending=True)
-        
-        # 若是「經常性請購」模式預設按頻率排序（若使用者未選其他）
-        if filter_option == "⭐ 經常性請購" and sort_option == "📦 請購頻率：由高至低":
-            latest_df = latest_df.sort_values('請購次數', ascending=False)
-
-        # 5. 新增「今日是否在菜價表」欄位 (供快速確認用)
-        if '品項' not in latest_df.columns:
             show_df = latest_df[[c for c in display_cols if c in latest_df.columns]].rename(columns=col_rename)
         else:
             show_df = latest_df[[c for c in display_cols if c in latest_df.columns]].rename(columns=col_rename)
@@ -10365,7 +10364,7 @@ def render_nationality_tab():
                                 df_t[c] = df_t[c].astype(str).str.replace(',', '', regex=False)
                                 df_t[c] = pd.to_numeric(df_t[c], errors='coerce').fillna(0)
                             
-                            df_t = df_t[df_t['person'] > 0]
+                            df_t = df_t[df_t['nights'] > 0]
                             df_t = df_t[~df_t['nation'].astype(str).str.contains('合計|總計|Total', na=False, case=False)]
                             
                             if not df_t.empty:
@@ -10382,8 +10381,8 @@ def render_nationality_tab():
                                 # 用 nation_code + nation_clean 組合成顯示名稱
                                 d_agg['nation'] = d_agg['nation_code'] + d_agg['nation_clean']
                                 d_agg['adr'] = d_agg.apply(lambda r: round(r['rate'] / r['nights']) if r['nights'] > 0 else 0, axis=1)
-                                total_p = d_agg['person'].sum()
-                                d_agg['nights_pct'] = (d_agg['person'] / total_p * 100).round(3) if total_p > 0 else 0
+                                total_n = d_agg['nights'].sum()
+                                d_agg['nights_pct'] = (d_agg['nights'] / total_n * 100).round(3) if total_n > 0 else 0
                                 return d_agg
                             return pd.DataFrame()
                             
@@ -10395,7 +10394,11 @@ def render_nationality_tab():
             st.error(f"讀取 nationality_report（兩館）發生錯誤: {e}")
     
     if df_agg is None or df_agg.empty:
-        st.warning("⚠️ 尚無資料")
+        curr_d_hint = st.session_state.get('sidebar_date')
+        if curr_d_hint and curr_d_hint.day == 1:
+            st.warning("⚠️ 當月首日尚待明日 05:00 夜審產出國籍實績，請先將左側日期切換至上月檢視。")
+        else:
+            st.warning("⚠️ 尚無該月份國籍資料（請確認左側日期或待每日 05:00 金旭 PMS 排程同步）。")
         return
         
     st.divider()
@@ -10456,8 +10459,8 @@ def render_nationality_tab():
     with col1:
         st.subheader("🏆 主力客源分佈 (前五名與上月比較)")
         
-        curr_total = int(df_agg['person'].sum()) if not df_agg.empty else 0
-        prev_total = int(df_prev_agg['person'].sum()) if not df_prev_agg.empty else 0
+        curr_total = int(df_agg['nights'].sum()) if not df_agg.empty else 0
+        prev_total = int(df_prev_agg['nights'].sum()) if not df_prev_agg.empty else 0
         
         curr_date = st.session_state.get('sidebar_date')
         curr_m_str = curr_date.month if curr_date else ""
@@ -10470,21 +10473,21 @@ def render_nationality_tab():
             if df_a.empty:
                 return "<p style='text-align:center; padding: 20px;'>無資料</p>"
             
-            top5 = df_a.sort_values('person', ascending=False).head(5)
+            top5 = df_a.sort_values('nights', ascending=False).head(5)
             rows_html = ""
             for i, row in top5.reset_index(drop=True).iterrows():
                 bg_c = bg_row1 if (i % 2 == 0) else bg_row2
                 pct_str = format_pct(row['nights_pct'])
                 rows_html += f"""<tr style="background-color: {bg_c};">
 <td style="padding: 12px; border: 1px solid white;">{row['nation']}</td>
-<td style="padding: 12px; border: 1px solid white;">{int(row['person'])}</td>
+<td style="padding: 12px; border: 1px solid white;">{int(row['nights'])}</td>
 <td style="padding: 12px; border: 1px solid white;">{pct_str}</td>
 </tr>"""
                 
             return f"""<table style="width: 100%; text-align: center; border-collapse: collapse; font-size: 16px;">
 <tr style="background-color: {bg_header}; color: black; font-weight: bold;">
 <th style="padding: 12px; border: 1px solid white; text-align: center;">國籍</th>
-<th style="padding: 12px; border: 1px solid white; text-align: center;">人數</th>
+<th style="padding: 12px; border: 1px solid white; text-align: center;">間數</th>
 <th style="padding: 12px; border: 1px solid white; text-align: center;">百分比</th>
 </tr>
 {rows_html}
@@ -10540,11 +10543,11 @@ def render_nationality_tab():
     # 4. 資料表
     st.subheader("📊 詳細數據表")
     st.dataframe(
-        df_agg[['nation', 'person', 'nights_pct', 'nights', 'rate', 'adr']].sort_values('person', ascending=False).rename(columns={
+        df_agg[['nation', 'nights', 'nights_pct', 'person', 'rate', 'adr']].sort_values('nights', ascending=False).rename(columns={
             'nation': '國籍 (代碼)',
-            'person': '總人數',
-            'nights_pct': '人數佔比 (%)',
-            'nights': '總房晚數',
+            'nights': '總間數 (房晚)',
+            'nights_pct': '間數佔比 (%)',
+            'person': '參考人數',
             'rate': '總營收',
             'adr': '平均房價 (ADR)'
         }),
@@ -10987,8 +10990,8 @@ def render_report_tab():
                 df_n = df_nation[mask]
                 if not df_n.empty:
                     # Handle both long-format and wide-format data
-                    if 'nation' in df_n.columns and ('person' in df_n.columns or 'nights' in df_n.columns):
-                        val_col = 'person' if 'person' in df_n.columns else 'nights'
+                    if 'nation' in df_n.columns and ('nights' in df_n.columns or 'person' in df_n.columns):
+                        val_col = 'nights' if 'nights' in df_n.columns else 'person'
                         temp_val = pd.to_numeric(df_n[val_col].astype(str).str.strip().str.replace(',', ''), errors='coerce').fillna(0)
                         temp_df = pd.DataFrame({'nation': df_n['nation'].astype(str), 'val': temp_val})
                         sums = temp_df.groupby('nation')['val'].sum().to_dict()
@@ -11934,7 +11937,7 @@ def render_store_meeting_tab():
                     return get_rest_metrics(ym, hotel_type=hotel_type)
 
                 def _get_nationality_rows_for_pptx(target_y, target_m, target_hotel):
-                    """從 nationality_report 提取當月與上月前五名國籍排行與總人數，供 Slide 5 / Slide 10 使用。"""
+                    """從 nationality_report 提取當月與上月前五名國籍排行與總間數（房晚數），供 Slide 5 / Slide 10 使用。"""
                     empty_res = {
                         'cur_rows': [["尚無該月數據", 0, "0%"]],
                         'prev_rows': [["尚無該月數據", 0, "0%"]],
@@ -11967,7 +11970,8 @@ def render_store_meeting_tab():
                         elif 'month' in df_n.columns:
                             df_n['month'] = df_n['month'].apply(_norm_nat_ym).replace('', pd.NA).ffill().fillna('')
 
-                        if not set(['month', 'nation', 'person']).issubset(set(df_n.columns)):
+                        metric_col = 'nights' if 'nights' in df_n.columns else ('person' if 'person' in df_n.columns else None)
+                        if not metric_col or not set(['month', 'nation']).issubset(set(df_n.columns)):
                             return empty_res
 
                         df_n = df_n.dropna(subset=['nation'])
@@ -11977,11 +11981,11 @@ def render_store_meeting_tab():
                             df_t = df_n[df_n['month'].astype(str).str.strip() == ym_target].copy()
                             if df_t.empty:
                                 return [["尚無該月數據", 0, "0%"]], 0
-                            df_t['person'] = pd.to_numeric(
-                                df_t['person'].astype(str).str.replace(',', '', regex=False),
+                            df_t[metric_col] = pd.to_numeric(
+                                df_t[metric_col].astype(str).str.replace(',', '', regex=False),
                                 errors='coerce'
                             ).fillna(0)
-                            df_t = df_t[df_t['person'] > 0]
+                            df_t = df_t[df_t[metric_col] > 0]
                             df_t = df_t[~df_t['nation'].astype(str).str.contains('合計|總計|小計|Total', na=False, case=False)]
                             if df_t.empty:
                                 return [["尚無該月數據", 0, "0%"]], 0
@@ -11995,16 +11999,16 @@ def render_store_meeting_tab():
                                 return clean_cn or raw_s
 
                             df_t['nation_disp'] = df_t['nation'].apply(_disp_nation)
-                            df_g = df_t.groupby('nation_disp', as_index=False)['person'].sum()
-                            tot_p = int(round(df_g['person'].sum()))
-                            top5 = df_g.sort_values('person', ascending=False).head(5)
+                            df_g = df_t.groupby('nation_disp', as_index=False)[metric_col].sum()
+                            tot_n = int(round(df_g[metric_col].sum()))
+                            top5 = df_g.sort_values(metric_col, ascending=False).head(5)
                             out_rows = []
                             for _, r_n in top5.iterrows():
-                                cnt_val = int(round(r_n['person']))
-                                pct_val = (cnt_val / tot_p * 100.0) if tot_p > 0 else 0.0
+                                cnt_val = int(round(r_n[metric_col]))
+                                pct_val = (cnt_val / tot_n * 100.0) if tot_n > 0 else 0.0
                                 pct_str = f"{pct_val:.1f}%" if 0 < pct_val < 0.5 else f"{pct_val:.0f}%"
                                 out_rows.append([str(r_n['nation_disp']), cnt_val, pct_str])
-                            return (out_rows or [["尚無該月數據", 0, "0%"]]), tot_p
+                            return (out_rows or [["尚無該月數據", 0, "0%"]]), tot_n
 
                         cur_ym = f"{int(target_y):04d}{int(target_m):02d}"
                         prev_m_n = 12 if int(target_m) == 1 else int(target_m) - 1

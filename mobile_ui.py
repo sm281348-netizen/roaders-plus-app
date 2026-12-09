@@ -1259,6 +1259,7 @@ def _render_mobile_trend(ctx: dict):
     df_nat = ctx["_get_cached_sheet_v3"]("nationality_report", hotel_type=current_hotel)
     nat_rows_html = ""
     nat_total = 0
+    nat_unit = "間"
     if df_nat is not None and not df_nat.empty:
         df_n = df_nat.copy()
         df_n.columns = [str(c).strip().lower() for c in df_n.columns]
@@ -1277,21 +1278,23 @@ def _render_mobile_trend(ctx: dict):
         elif "month" in df_n.columns:
             df_n["month"] = df_n["month"].apply(_ym_norm).replace("", pd.NA).ffill().fillna("")
 
-        if {"month", "nation", "person"}.issubset(set(df_n.columns)):
+        nat_col = "nights" if "nights" in df_n.columns else ("person" if "person" in df_n.columns else None)
+        nat_unit = "間" if nat_col == "nights" else "人"
+        if nat_col and {"month", "nation"}.issubset(set(df_n.columns)):
             df_t = df_n[df_n["month"].astype(str).str.strip() == ym_compact].copy()
-            df_t["person"] = pd.to_numeric(df_t["person"].astype(str).str.replace(",", ""), errors="coerce").fillna(0)
-            df_t = df_t[(df_t["person"] > 0) & (~df_t["nation"].astype(str).str.contains("合計|總計|小計|Total", na=False, case=False))]
+            df_t[nat_col] = pd.to_numeric(df_t[nat_col].astype(str).str.replace(",", ""), errors="coerce").fillna(0)
+            df_t = df_t[(df_t[nat_col] > 0) & (~df_t["nation"].astype(str).str.contains("合計|總計|小計|Total", na=False, case=False))]
             if not df_t.empty:
-                df_g = df_t.groupby("nation", as_index=False)["person"].sum().sort_values("person", ascending=False)
-                nat_total = int(round(df_g["person"].sum()))
+                df_g = df_t.groupby("nation", as_index=False)[nat_col].sum().sort_values(nat_col, ascending=False)
+                nat_total = int(round(df_g[nat_col].sum()))
                 for _, r in df_g.head(5).iterrows():
-                    pct = (r["person"] / nat_total * 100.0) if nat_total > 0 else 0.0
+                    pct = (r[nat_col] / nat_total * 100.0) if nat_total > 0 else 0.0
                     w_pct = min(100, int(round(pct * 2.2)))
                     nat_rows_html += (
                         f'<div style="margin-bottom:9px;">'
                         f'<div style="display:flex; justify-content:space-between; font-size:13px;" class="m-num">'
                         f'<strong>{html.escape(str(r["nation"]))}</strong>'
-                        f'<span style="color:#475569;">{int(round(r["person"])):,} 人 ({pct:.1f}%)</span></div>'
+                        f'<span style="color:#475569;">{int(round(r[nat_col])):,} {nat_unit} ({pct:.1f}%)</span></div>'
                         f'<div class="m-bar-bg"><div class="m-bar-fill" style="width:{w_pct}%; background:#1f2c56;"></div></div>'
                         f"</div>"
                     )
@@ -1301,7 +1304,7 @@ def _render_mobile_trend(ctx: dict):
 <div class="m-card">
 <div class="m-card-head">
 <div class="m-card-title">🌍 {sel_ym} 國籍 Top 5</div>
-<span class="m-badge-muted">總計 {nat_total:,} 人</span>
+<span class="m-badge-muted">總計 {nat_total:,} {nat_unit}</span>
 </div>
 {nat_rows_html or '<div style="font-size:13px; color:#64748b;">尚無該月國籍數據</div>'}
 </div>

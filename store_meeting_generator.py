@@ -482,7 +482,7 @@ def render_nationality_table_png(cur_rows, prev_rows, cur_label, prev_label, cur
         draw.text((start_x, 10), title_text, fill=(204, 0, 0), font=f_title_bold)
         y = 45
         x = start_x
-        headers = ['國籍', '人數', '百分比']
+        headers = ['國籍', '間數', '百分比']
         for c_idx, h_text in enumerate(headers):
             cw = col_w[c_idx]
             draw.rectangle([x, y, x + cw, y + row_height], fill=header_color, outline=(255, 255, 255), width=2)
