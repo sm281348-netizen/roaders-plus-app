@@ -1,7 +1,7 @@
 {
-  "last_attempt_at": "2026-12-10 05:03:54",
-  "status": "skipped_no_cdp",
-  "mode": "default_chrome_unavailable: WebSocketTimeoutException",
-  "detail": "SiteMinder CDP 未連線 (default_chrome_unavailable: WebSocketTimeoutException)，保留現有快照不中斷排程。",
-  "days_captured": 0
+  "last_attempt_at": "2026-12-10 12:30:59",
+  "status": "success",
+  "mode": "default_chrome_9222",
+  "detail": "SiteMinder 唯讀同步成功 (mode=default_chrome_9222, 擷取 42 天, 總快照 42 天, 今日漏單=0)",
+  "days_captured": 42
 }
