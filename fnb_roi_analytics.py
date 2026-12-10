@@ -1304,7 +1304,9 @@ def render_fnb_roi_analytics():
 
         fmt_tot = {
             c: "{:,.0f}" for c in disp_cols_tot
-            if any(k in c for k in ["訂單", "房晚", "來客", "營收", "餐飲費", "成本"]) and "(%)" not in c
+            if c not in ("月份", "成本資料來源")
+            and any(k in c for k in ["訂單", "房晚", "來客", "營收", "餐飲費", "成本"])
+            and "(%)" not in c
         }
         fmt_tot.update({
             "餐飲合計佔總營收(%)": "{:.2f}%",
