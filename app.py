@@ -3821,7 +3821,8 @@ if current_hotel == "採購":
     menu_options = [
         "💰 採購分析", "🛒 菜價分析", "🥬 H1 菜價戰略總評", 
         "🍽️ 餐廳數據", "🍽️ 現場餐期每日登記", "📋 營運檢討報告", 
-        "🏔️ The Peak 專案總評", "⚖️ 雙館餐飲成本攤提", "💡 專案：免費服務成本優化"
+        "🏔️ The Peak 專案總評", "⚖️ 雙館餐飲成本攤提", "💡 專案：免費服務成本優化",
+        "🥐 專案：2026餐飲收益與ROI分析"
     ]
 else:
     menu_options = [
@@ -3830,7 +3831,8 @@ else:
         "🍽️ 餐廳數據", "🍽️ 現場餐期每日登記", "🔧 工務數據", "🏢 櫃台數據", "👥 人事概況", 
         "🌍 國籍分析", "📉 渠道分析", "📋 營運檢討報告", "📑 店務會議專區",
         "🏔️ The Peak 專案總評", "⚖️ 雙館餐飲成本攤提", "💡 專案：免費服務成本優化",
-        "🧱 專案：客房壁紙修繕規劃", "📡 專案：SiteMinder 定價稽核雷達"
+        "🧱 專案：客房壁紙修繕規劃", "📡 專案：SiteMinder 定價稽核雷達",
+        "🥐 專案：2026餐飲收益與ROI分析"
     ]
 selected_page = st.sidebar.radio("請選擇功能：", menu_options, label_visibility="collapsed")
 
@@ -13778,3 +13780,9 @@ if selected_page == "📡 專案：SiteMinder 定價稽核雷達":
             taipei_events_df=_sm_events_df,
             targets_df=_sm_targets_df,
         )
+
+if selected_page == "🥐 專案：2026餐飲收益與ROI分析":
+    import importlib
+    import fnb_roi_analytics
+    importlib.reload(fnb_roi_analytics)
+    fnb_roi_analytics.render_fnb_roi_analytics()
