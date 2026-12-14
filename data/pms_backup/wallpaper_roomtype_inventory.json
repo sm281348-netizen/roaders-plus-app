@@ -1,6 +1,6 @@
 {
-  "as_of": "2026-12-11 06:36",
-  "msb_date": "20261210",
+  "as_of": "2026-12-14 14:01",
+  "msb_date": "20261213",
   "rt_master": {
     "DF": {
       "order": "01",
@@ -214,16 +214,16 @@
       "SD",
       "布巾房"
     ],
+    "3408": [
+      "PT",
+      "12/14 保留給R2903"
+    ],
     "2508": [
       "F",
       "壁紙作業"
     ],
     "2810": [
       "SP",
-      "壁紙作業"
-    ],
-    "3408": [
-      "PT",
       "壁紙作業"
     ],
     "3506": [
@@ -244,228 +244,6 @@
     ]
   },
   "daily_avail": {
-    "2026-12-11": {
-      "DF": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 5,
-        "rem": 3
-      },
-      "F": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 6,
-        "rem": 2
-      },
-      "DTP": {
-        "tot": 4,
-        "ooo": 0,
-        "sold": 4,
-        "rem": 0
-      },
-      "LDT": {
-        "tot": 4,
-        "ooo": 0,
-        "sold": 4,
-        "rem": 0
-      },
-      "DT": {
-        "tot": 19,
-        "ooo": 0,
-        "sold": 17,
-        "rem": 2
-      },
-      "E": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "ER": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "PD": {
-        "tot": 22,
-        "ooo": 0,
-        "sold": 20,
-        "rem": 2
-      },
-      "PT": {
-        "tot": 12,
-        "ooo": 0,
-        "sold": 12,
-        "rem": 0
-      },
-      "SP": {
-        "tot": 20,
-        "ooo": 0,
-        "sold": 18,
-        "rem": 2
-      },
-      "S": {
-        "tot": 10,
-        "ooo": 0,
-        "sold": 9,
-        "rem": 1
-      },
-      "SD": {
-        "tot": 5,
-        "ooo": 2,
-        "sold": 0,
-        "rem": 3
-      }
-    },
-    "2026-12-12": {
-      "DF": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "F": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "DTP": {
-        "tot": 4,
-        "ooo": 0,
-        "sold": 4,
-        "rem": 0
-      },
-      "LDT": {
-        "tot": 4,
-        "ooo": 0,
-        "sold": 4,
-        "rem": 0
-      },
-      "DT": {
-        "tot": 19,
-        "ooo": 0,
-        "sold": 19,
-        "rem": 0
-      },
-      "E": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "ER": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "PD": {
-        "tot": 22,
-        "ooo": 0,
-        "sold": 22,
-        "rem": 0
-      },
-      "PT": {
-        "tot": 12,
-        "ooo": 0,
-        "sold": 11,
-        "rem": 1
-      },
-      "SP": {
-        "tot": 20,
-        "ooo": 0,
-        "sold": 20,
-        "rem": 0
-      },
-      "S": {
-        "tot": 10,
-        "ooo": 0,
-        "sold": 10,
-        "rem": 0
-      },
-      "SD": {
-        "tot": 5,
-        "ooo": 2,
-        "sold": 0,
-        "rem": 3
-      }
-    },
-    "2026-12-13": {
-      "DF": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 7,
-        "rem": 1
-      },
-      "F": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 4,
-        "rem": 4
-      },
-      "DTP": {
-        "tot": 4,
-        "ooo": 0,
-        "sold": 3,
-        "rem": 1
-      },
-      "LDT": {
-        "tot": 4,
-        "ooo": 0,
-        "sold": 4,
-        "rem": 0
-      },
-      "DT": {
-        "tot": 19,
-        "ooo": 0,
-        "sold": 19,
-        "rem": 0
-      },
-      "E": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "ER": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "PD": {
-        "tot": 22,
-        "ooo": 0,
-        "sold": 22,
-        "rem": 0
-      },
-      "PT": {
-        "tot": 12,
-        "ooo": 0,
-        "sold": 11,
-        "rem": 1
-      },
-      "SP": {
-        "tot": 20,
-        "ooo": 0,
-        "sold": 20,
-        "rem": 0
-      },
-      "S": {
-        "tot": 10,
-        "ooo": 0,
-        "sold": 10,
-        "rem": 0
-      },
-      "SD": {
-        "tot": 5,
-        "ooo": 2,
-        "sold": 0,
-        "rem": 3
-      }
-    },
     "2026-12-14": {
       "DF": {
         "tot": 8,
@@ -476,8 +254,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "DTP": {
         "tot": 4,
@@ -488,8 +266,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 3,
-        "rem": 1
+        "sold": 4,
+        "rem": 0
       },
       "DT": {
         "tot": 19,
@@ -512,14 +290,14 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 17,
-        "rem": 5
+        "sold": 18,
+        "rem": 4
       },
       "PT": {
         "tot": 12,
-        "ooo": 0,
-        "sold": 10,
-        "rem": 2
+        "ooo": 1,
+        "sold": 11,
+        "rem": 0
       },
       "SP": {
         "tot": 20,
@@ -562,8 +340,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "DT": {
         "tot": 19,
@@ -574,8 +352,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 8,
+        "rem": 0
       },
       "ER": {
         "tot": 8,
@@ -586,20 +364,20 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 15,
-        "rem": 7
+        "sold": 18,
+        "rem": 4
       },
       "PT": {
         "tot": 12,
         "ooo": 2,
-        "sold": 9,
-        "rem": 1
+        "sold": 10,
+        "rem": 0
       },
       "SP": {
         "tot": 20,
         "ooo": 2,
-        "sold": 17,
-        "rem": 1
+        "sold": 15,
+        "rem": 3
       },
       "S": {
         "tot": 10,
@@ -636,8 +414,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 3,
-        "rem": 1
+        "sold": 4,
+        "rem": 0
       },
       "DT": {
         "tot": 19,
@@ -678,8 +456,8 @@
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 10,
-        "rem": 0
+        "sold": 9,
+        "rem": 1
       },
       "SD": {
         "tot": 5,
@@ -734,8 +512,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 20,
-        "rem": 2
+        "sold": 21,
+        "rem": 1
       },
       "PT": {
         "tot": 12,
@@ -746,8 +524,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 19,
-        "rem": 1
+        "sold": 20,
+        "rem": 0
       },
       "S": {
         "tot": 10,
@@ -772,8 +550,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 6,
+        "rem": 2
       },
       "DTP": {
         "tot": 4,
@@ -802,14 +580,14 @@
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 20,
-        "rem": 2
+        "sold": 21,
+        "rem": 1
       },
       "PT": {
         "tot": 12,
@@ -820,8 +598,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 13,
-        "rem": 7
+        "sold": 15,
+        "rem": 5
       },
       "S": {
         "tot": 10,
@@ -852,8 +630,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 4,
-        "rem": 0
+        "sold": 3,
+        "rem": 1
       },
       "LDT": {
         "tot": 4,
@@ -876,14 +654,14 @@
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 18,
-        "rem": 4
+        "sold": 20,
+        "rem": 2
       },
       "PT": {
         "tot": 12,
@@ -900,8 +678,8 @@
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 9,
-        "rem": 1
+        "sold": 10,
+        "rem": 0
       },
       "SD": {
         "tot": 5,
@@ -926,8 +704,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 4,
-        "rem": 0
+        "sold": 3,
+        "rem": 1
       },
       "LDT": {
         "tot": 4,
@@ -944,38 +722,38 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 17,
-        "rem": 5
+        "sold": 19,
+        "rem": 3
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 9,
-        "rem": 3
+        "sold": 11,
+        "rem": 1
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 17,
-        "rem": 3
+        "sold": 15,
+        "rem": 5
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 8,
-        "rem": 2
+        "sold": 9,
+        "rem": 1
       },
       "SD": {
         "tot": 5,
@@ -1000,8 +778,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 4,
-        "rem": 0
+        "sold": 3,
+        "rem": 1
       },
       "LDT": {
         "tot": 4,
@@ -1018,14 +796,14 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 5,
+        "rem": 3
       },
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 8,
+        "rem": 0
       },
       "PD": {
         "tot": 22,
@@ -1036,20 +814,20 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 6,
-        "rem": 6
+        "sold": 9,
+        "rem": 3
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 17,
-        "rem": 3
+        "sold": 15,
+        "rem": 5
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 2,
-        "rem": 8
+        "sold": 3,
+        "rem": 7
       },
       "SD": {
         "tot": 5,
@@ -1074,8 +852,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 3,
-        "rem": 1
+        "sold": 2,
+        "rem": 2
       },
       "LDT": {
         "tot": 4,
@@ -1098,32 +876,32 @@
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 8,
+        "rem": 0
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 14,
-        "rem": 8
+        "sold": 12,
+        "rem": 10
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 4,
-        "rem": 8
+        "sold": 7,
+        "rem": 5
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 17,
-        "rem": 3
+        "sold": 16,
+        "rem": 4
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 3,
-        "rem": 7
+        "sold": 4,
+        "rem": 6
       },
       "SD": {
         "tot": 5,
@@ -1136,8 +914,8 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 4,
+        "rem": 4
       },
       "F": {
         "tot": 8,
@@ -1172,32 +950,32 @@
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 8,
+        "rem": 0
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 14,
-        "rem": 8
+        "sold": 11,
+        "rem": 11
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 3,
-        "rem": 9
+        "sold": 7,
+        "rem": 5
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 16,
-        "rem": 4
+        "sold": 14,
+        "rem": 6
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 3,
-        "rem": 7
+        "sold": 2,
+        "rem": 8
       },
       "SD": {
         "tot": 5,
@@ -1228,8 +1006,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 3,
-        "rem": 1
+        "sold": 4,
+        "rem": 0
       },
       "DT": {
         "tot": 19,
@@ -1240,14 +1018,14 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 9,
-        "rem": -1
+        "sold": 8,
+        "rem": 0
       },
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 8,
+        "rem": 0
       },
       "PD": {
         "tot": 22,
@@ -1258,14 +1036,14 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 10,
-        "rem": 2
+        "sold": 12,
+        "rem": 0
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 20,
-        "rem": 0
+        "sold": 18,
+        "rem": 2
       },
       "S": {
         "tot": 10,
@@ -1284,8 +1062,8 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 6,
+        "rem": 2
       },
       "F": {
         "tot": 8,
@@ -1302,8 +1080,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 2,
-        "rem": 2
+        "sold": 4,
+        "rem": 0
       },
       "DT": {
         "tot": 19,
@@ -1314,14 +1092,14 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 9,
-        "rem": -1
+        "sold": 8,
+        "rem": 0
       },
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "PD": {
         "tot": 22,
@@ -1344,8 +1122,8 @@
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 8,
-        "rem": 2
+        "sold": 9,
+        "rem": 1
       },
       "SD": {
         "tot": 5,
@@ -1358,8 +1136,8 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 7,
+        "rem": 1
       },
       "F": {
         "tot": 8,
@@ -1376,8 +1154,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 3,
-        "rem": 1
+        "sold": 4,
+        "rem": 0
       },
       "DT": {
         "tot": 19,
@@ -1388,20 +1166,20 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 9,
-        "rem": -1
+        "sold": 8,
+        "rem": 0
       },
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 5,
+        "rem": 3
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 22,
-        "rem": 0
+        "sold": 21,
+        "rem": 1
       },
       "PT": {
         "tot": 12,
@@ -1412,8 +1190,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 20,
-        "rem": 0
+        "sold": 19,
+        "rem": 1
       },
       "S": {
         "tot": 10,
@@ -1432,8 +1210,8 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "F": {
         "tot": 8,
@@ -1450,8 +1228,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "DT": {
         "tot": 19,
@@ -1462,32 +1240,32 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 9,
-        "rem": -1
+        "sold": 8,
+        "rem": 0
       },
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 5,
+        "rem": 3
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 22,
-        "rem": 0
+        "sold": 19,
+        "rem": 3
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 11,
-        "rem": 1
+        "sold": 12,
+        "rem": 0
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 21,
-        "rem": -1
+        "sold": 18,
+        "rem": 2
       },
       "S": {
         "tot": 10,
@@ -1512,8 +1290,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 8,
-        "rem": 0
+        "sold": 7,
+        "rem": 1
       },
       "DTP": {
         "tot": 4,
@@ -1524,8 +1302,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "DT": {
         "tot": 19,
@@ -1536,8 +1314,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 5,
+        "rem": 3
       },
       "ER": {
         "tot": 8,
@@ -1548,8 +1326,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 20,
-        "rem": 2
+        "sold": 18,
+        "rem": 4
       },
       "PT": {
         "tot": 12,
@@ -1560,8 +1338,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 18,
-        "rem": 2
+        "sold": 16,
+        "rem": 4
       },
       "S": {
         "tot": 10,
@@ -1580,14 +1358,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 7,
+        "rem": 1
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 8,
-        "rem": 0
+        "sold": 7,
+        "rem": 1
       },
       "DTP": {
         "tot": 4,
@@ -1610,8 +1388,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 9,
-        "rem": -1
+        "sold": 7,
+        "rem": 1
       },
       "ER": {
         "tot": 8,
@@ -1622,8 +1400,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 19,
-        "rem": 3
+        "sold": 17,
+        "rem": 5
       },
       "PT": {
         "tot": 12,
@@ -1634,8 +1412,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 15,
-        "rem": 5
+        "sold": 12,
+        "rem": 8
       },
       "S": {
         "tot": 10,
@@ -1654,14 +1432,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
@@ -1684,20 +1462,20 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 5,
+        "rem": 3
       },
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 6,
+        "rem": 2
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 22,
-        "rem": 0
+        "sold": 21,
+        "rem": 1
       },
       "PT": {
         "tot": 12,
@@ -1708,14 +1486,14 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 20,
-        "rem": 0
+        "sold": 18,
+        "rem": 2
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 3,
-        "rem": 7
+        "sold": 6,
+        "rem": 4
       },
       "SD": {
         "tot": 5,
@@ -1728,20 +1506,20 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 4,
-        "rem": 0
+        "sold": 3,
+        "rem": 1
       },
       "LDT": {
         "tot": 4,
@@ -1752,26 +1530,26 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 19,
-        "rem": 0
+        "sold": 18,
+        "rem": 1
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 9,
-        "rem": -1
+        "sold": 8,
+        "rem": 0
       },
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 6,
+        "rem": 2
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 22,
-        "rem": 0
+        "sold": 21,
+        "rem": 1
       },
       "PT": {
         "tot": 12,
@@ -1782,14 +1560,14 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 20,
-        "rem": 0
+        "sold": 19,
+        "rem": 1
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 6,
-        "rem": 4
+        "sold": 9,
+        "rem": 1
       },
       "SD": {
         "tot": 5,
@@ -1814,8 +1592,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 4,
-        "rem": 0
+        "sold": 3,
+        "rem": 1
       },
       "LDT": {
         "tot": 4,
@@ -1826,8 +1604,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 19,
-        "rem": 0
+        "sold": 18,
+        "rem": 1
       },
       "E": {
         "tot": 8,
@@ -1838,14 +1616,14 @@
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 5,
+        "rem": 3
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 22,
-        "rem": 0
+        "sold": 21,
+        "rem": 1
       },
       "PT": {
         "tot": 12,
@@ -1856,14 +1634,14 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 20,
-        "rem": 0
+        "sold": 19,
+        "rem": 1
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 7,
-        "rem": 3
+        "sold": 10,
+        "rem": 0
       },
       "SD": {
         "tot": 5,
@@ -1882,8 +1660,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
@@ -1912,20 +1690,20 @@
       "ER": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 3,
+        "rem": 5
       },
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 21,
-        "rem": 1
+        "sold": 22,
+        "rem": 0
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 11,
-        "rem": 1
+        "sold": 12,
+        "rem": 0
       },
       "SP": {
         "tot": 20,
@@ -1936,8 +1714,8 @@
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 4,
-        "rem": 6
+        "sold": 9,
+        "rem": 1
       },
       "SD": {
         "tot": 5,
@@ -1950,14 +1728,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 7,
+        "rem": 1
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 6,
+        "rem": 2
       },
       "DTP": {
         "tot": 4,
@@ -1992,26 +1770,26 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 17,
-        "rem": 5
+        "sold": 16,
+        "rem": 6
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 11,
-        "rem": 1
+        "sold": 12,
+        "rem": 0
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 17,
-        "rem": 3
+        "sold": 18,
+        "rem": 2
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 1,
-        "rem": 9
+        "sold": 4,
+        "rem": 6
       },
       "SD": {
         "tot": 5,
@@ -2030,8 +1808,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 4,
+        "rem": 4
       },
       "DTP": {
         "tot": 4,
@@ -2042,8 +1820,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 2,
-        "rem": 2
+        "sold": 1,
+        "rem": 3
       },
       "DT": {
         "tot": 19,
@@ -2054,8 +1832,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "ER": {
         "tot": 8,
@@ -2066,26 +1844,26 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 19,
-        "rem": 3
+        "sold": 18,
+        "rem": 4
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 11,
-        "rem": 1
+        "sold": 12,
+        "rem": 0
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 18,
-        "rem": 2
+        "sold": 20,
+        "rem": 0
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 1,
-        "rem": 9
+        "sold": 2,
+        "rem": 8
       },
       "SD": {
         "tot": 5,
@@ -2116,8 +1894,8 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 0,
-        "rem": 4
+        "sold": 1,
+        "rem": 3
       },
       "DT": {
         "tot": 19,
@@ -2140,8 +1918,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 18,
-        "rem": 4
+        "sold": 17,
+        "rem": 5
       },
       "PT": {
         "tot": 12,
@@ -2152,14 +1930,14 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 14,
-        "rem": 6
+        "sold": 15,
+        "rem": 5
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 0,
-        "rem": 10
+        "sold": 2,
+        "rem": 8
       },
       "SD": {
         "tot": 5,
@@ -2178,8 +1956,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "DTP": {
         "tot": 4,
@@ -2190,14 +1968,14 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 11,
-        "rem": 8
+        "sold": 13,
+        "rem": 6
       },
       "E": {
         "tot": 8,
@@ -2214,14 +1992,14 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 21,
-        "rem": 1
+        "sold": 20,
+        "rem": 2
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 9,
-        "rem": 3
+        "sold": 10,
+        "rem": 2
       },
       "SP": {
         "tot": 20,
@@ -2232,8 +2010,8 @@
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 0,
-        "rem": 10
+        "sold": 1,
+        "rem": 9
       },
       "SD": {
         "tot": 5,
@@ -2252,8 +2030,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "DTP": {
         "tot": 4,
@@ -2264,14 +2042,14 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 8,
-        "rem": 11
+        "sold": 10,
+        "rem": 9
       },
       "E": {
         "tot": 8,
@@ -2294,20 +2072,20 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 7,
-        "rem": 5
+        "sold": 8,
+        "rem": 4
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 18,
-        "rem": 2
+        "sold": 19,
+        "rem": 1
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 0,
-        "rem": 10
+        "sold": 1,
+        "rem": 9
       },
       "SD": {
         "tot": 5,
@@ -2326,8 +2104,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "DTP": {
         "tot": 4,
@@ -2338,14 +2116,14 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 9,
-        "rem": 10
+        "sold": 11,
+        "rem": 8
       },
       "E": {
         "tot": 8,
@@ -2368,20 +2146,20 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 9,
-        "rem": 3
+        "sold": 10,
+        "rem": 2
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 16,
-        "rem": 4
+        "sold": 17,
+        "rem": 3
       },
       "S": {
         "tot": 10,
         "ooo": 0,
-        "sold": 0,
-        "rem": 10
+        "sold": 1,
+        "rem": 9
       },
       "SD": {
         "tot": 5,
@@ -2400,82 +2178,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
-      },
-      "DTP": {
-        "tot": 4,
-        "ooo": 0,
-        "sold": 4,
-        "rem": 0
-      },
-      "LDT": {
-        "tot": 4,
-        "ooo": 0,
-        "sold": 2,
-        "rem": 2
-      },
-      "DT": {
-        "tot": 19,
-        "ooo": 0,
-        "sold": 6,
-        "rem": 13
-      },
-      "E": {
-        "tot": 8,
-        "ooo": 0,
         "sold": 8,
         "rem": 0
-      },
-      "ER": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 1,
-        "rem": 7
-      },
-      "PD": {
-        "tot": 22,
-        "ooo": 0,
-        "sold": 14,
-        "rem": 8
-      },
-      "PT": {
-        "tot": 12,
-        "ooo": 0,
-        "sold": 11,
-        "rem": 1
-      },
-      "SP": {
-        "tot": 20,
-        "ooo": 0,
-        "sold": 18,
-        "rem": 2
-      },
-      "S": {
-        "tot": 10,
-        "ooo": 0,
-        "sold": 0,
-        "rem": 10
-      },
-      "SD": {
-        "tot": 5,
-        "ooo": 2,
-        "sold": 0,
-        "rem": 3
-      }
-    },
-    "2027-01-10": {
-      "DF": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 8,
-        "rem": 0
-      },
-      "F": {
-        "tot": 8,
-        "ooo": 0,
-        "sold": 7,
-        "rem": 1
       },
       "DTP": {
         "tot": 4,
@@ -2492,8 +2196,82 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 9,
-        "rem": 10
+        "sold": 8,
+        "rem": 11
+      },
+      "E": {
+        "tot": 8,
+        "ooo": 0,
+        "sold": 8,
+        "rem": 0
+      },
+      "ER": {
+        "tot": 8,
+        "ooo": 0,
+        "sold": 1,
+        "rem": 7
+      },
+      "PD": {
+        "tot": 22,
+        "ooo": 0,
+        "sold": 17,
+        "rem": 5
+      },
+      "PT": {
+        "tot": 12,
+        "ooo": 0,
+        "sold": 12,
+        "rem": 0
+      },
+      "SP": {
+        "tot": 20,
+        "ooo": 0,
+        "sold": 19,
+        "rem": 1
+      },
+      "S": {
+        "tot": 10,
+        "ooo": 0,
+        "sold": 1,
+        "rem": 9
+      },
+      "SD": {
+        "tot": 5,
+        "ooo": 2,
+        "sold": 0,
+        "rem": 3
+      }
+    },
+    "2027-01-10": {
+      "DF": {
+        "tot": 8,
+        "ooo": 0,
+        "sold": 7,
+        "rem": 1
+      },
+      "F": {
+        "tot": 8,
+        "ooo": 0,
+        "sold": 8,
+        "rem": 0
+      },
+      "DTP": {
+        "tot": 4,
+        "ooo": 0,
+        "sold": 4,
+        "rem": 0
+      },
+      "LDT": {
+        "tot": 4,
+        "ooo": 0,
+        "sold": 4,
+        "rem": 0
+      },
+      "DT": {
+        "tot": 19,
+        "ooo": 0,
+        "sold": 13,
+        "rem": 6
       },
       "E": {
         "tot": 8,
@@ -2510,8 +2288,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 16,
-        "rem": 6
+        "sold": 19,
+        "rem": 3
       },
       "PT": {
         "tot": 12,
@@ -2542,14 +2320,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 8,
-        "rem": 0
+        "sold": 6,
+        "rem": 2
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "DTP": {
         "tot": 4,
@@ -2566,8 +2344,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 13,
-        "rem": 6
+        "sold": 15,
+        "rem": 4
       },
       "E": {
         "tot": 8,
@@ -2584,8 +2362,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 15,
-        "rem": 7
+        "sold": 18,
+        "rem": 4
       },
       "PT": {
         "tot": 12,
@@ -2616,14 +2394,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 5,
+        "rem": 3
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "DTP": {
         "tot": 4,
@@ -2640,8 +2418,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 13,
-        "rem": 6
+        "sold": 15,
+        "rem": 4
       },
       "E": {
         "tot": 8,
@@ -2658,8 +2436,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 12,
-        "rem": 10
+        "sold": 14,
+        "rem": 8
       },
       "PT": {
         "tot": 12,
@@ -2690,14 +2468,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 5,
+        "rem": 3
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "DTP": {
         "tot": 4,
@@ -2714,8 +2492,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 10,
-        "rem": 9
+        "sold": 12,
+        "rem": 7
       },
       "E": {
         "tot": 8,
@@ -2732,8 +2510,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 13,
-        "rem": 9
+        "sold": 14,
+        "rem": 8
       },
       "PT": {
         "tot": 12,
@@ -2744,8 +2522,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 19,
-        "rem": 1
+        "sold": 20,
+        "rem": 0
       },
       "S": {
         "tot": 10,
@@ -2770,8 +2548,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 7,
-        "rem": 1
+        "sold": 8,
+        "rem": 0
       },
       "DTP": {
         "tot": 4,
@@ -2788,8 +2566,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 10,
-        "rem": 9
+        "sold": 12,
+        "rem": 7
       },
       "E": {
         "tot": 8,
@@ -2806,8 +2584,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 14,
-        "rem": 8
+        "sold": 15,
+        "rem": 7
       },
       "PT": {
         "tot": 12,
@@ -2844,8 +2622,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 7,
+        "rem": 1
       },
       "DTP": {
         "tot": 4,
@@ -2862,8 +2640,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 9,
-        "rem": 10
+        "sold": 11,
+        "rem": 8
       },
       "E": {
         "tot": 8,
@@ -2880,8 +2658,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 11,
-        "rem": 11
+        "sold": 12,
+        "rem": 10
       },
       "PT": {
         "tot": 12,
@@ -2892,8 +2670,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 13,
-        "rem": 7
+        "sold": 14,
+        "rem": 6
       },
       "S": {
         "tot": 10,
@@ -2912,14 +2690,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 4,
+        "rem": 4
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 4,
+        "rem": 4
       },
       "DTP": {
         "tot": 4,
@@ -2936,14 +2714,14 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 7,
-        "rem": 12
+        "sold": 9,
+        "rem": 10
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 6,
-        "rem": 2
+        "sold": 7,
+        "rem": 1
       },
       "ER": {
         "tot": 8,
@@ -2954,8 +2732,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 16,
-        "rem": 6
+        "sold": 17,
+        "rem": 5
       },
       "PT": {
         "tot": 12,
@@ -2966,8 +2744,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 11,
-        "rem": 9
+        "sold": 13,
+        "rem": 7
       },
       "S": {
         "tot": 10,
@@ -3028,8 +2806,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 13,
-        "rem": 9
+        "sold": 14,
+        "rem": 8
       },
       "PT": {
         "tot": 12,
@@ -3040,8 +2818,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 17,
-        "rem": 3
+        "sold": 19,
+        "rem": 1
       },
       "S": {
         "tot": 10,
@@ -3066,8 +2844,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "DTP": {
         "tot": 4,
@@ -3102,8 +2880,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 11,
-        "rem": 11
+        "sold": 14,
+        "rem": 8
       },
       "PT": {
         "tot": 12,
@@ -3114,8 +2892,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 11,
-        "rem": 9
+        "sold": 13,
+        "rem": 7
       },
       "S": {
         "tot": 10,
@@ -3140,8 +2918,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 2,
+        "rem": 6
       },
       "DTP": {
         "tot": 4,
@@ -3158,14 +2936,14 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 7,
-        "rem": 12
+        "sold": 8,
+        "rem": 11
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -3176,8 +2954,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 8,
-        "rem": 14
+        "sold": 12,
+        "rem": 10
       },
       "PT": {
         "tot": 12,
@@ -3188,8 +2966,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 12,
-        "rem": 8
+        "sold": 13,
+        "rem": 7
       },
       "S": {
         "tot": 10,
@@ -3214,8 +2992,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 3,
+        "rem": 5
       },
       "DTP": {
         "tot": 4,
@@ -3232,14 +3010,14 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 4,
-        "rem": 15
+        "sold": 5,
+        "rem": 14
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 4,
+        "rem": 4
       },
       "ER": {
         "tot": 8,
@@ -3250,8 +3028,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 7,
-        "rem": 15
+        "sold": 12,
+        "rem": 10
       },
       "PT": {
         "tot": 12,
@@ -3262,8 +3040,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 11,
-        "rem": 9
+        "sold": 12,
+        "rem": 8
       },
       "S": {
         "tot": 10,
@@ -3288,8 +3066,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 3,
+        "rem": 5
       },
       "DTP": {
         "tot": 4,
@@ -3306,14 +3084,14 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 4,
-        "rem": 15
+        "sold": 5,
+        "rem": 14
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -3324,8 +3102,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 6,
-        "rem": 16
+        "sold": 8,
+        "rem": 14
       },
       "PT": {
         "tot": 12,
@@ -3362,8 +3140,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 3,
+        "rem": 5
       },
       "DTP": {
         "tot": 4,
@@ -3398,20 +3176,20 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 3,
-        "rem": 19
+        "sold": 4,
+        "rem": 18
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 2,
-        "rem": 10
+        "sold": 3,
+        "rem": 9
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 6,
-        "rem": 14
+        "sold": 9,
+        "rem": 11
       },
       "S": {
         "tot": 10,
@@ -3430,8 +3208,8 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "F": {
         "tot": 8,
@@ -3460,8 +3238,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 0,
+        "rem": 8
       },
       "ER": {
         "tot": 8,
@@ -3472,20 +3250,20 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 0,
-        "rem": 22
+        "sold": 1,
+        "rem": 21
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 4,
-        "rem": 8
+        "sold": 5,
+        "rem": 7
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 6,
-        "rem": 14
+        "sold": 10,
+        "rem": 10
       },
       "S": {
         "tot": 10,
@@ -3504,14 +3282,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 4,
+        "rem": 4
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 4,
+        "rem": 4
       },
       "DTP": {
         "tot": 4,
@@ -3534,8 +3312,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 1,
+        "rem": 7
       },
       "ER": {
         "tot": 8,
@@ -3546,20 +3324,20 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 1,
-        "rem": 21
+        "sold": 4,
+        "rem": 18
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 6,
-        "rem": 6
+        "sold": 7,
+        "rem": 5
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 6,
-        "rem": 14
+        "sold": 10,
+        "rem": 10
       },
       "S": {
         "tot": 10,
@@ -3578,14 +3356,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 5,
+        "rem": 3
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "DTP": {
         "tot": 4,
@@ -3608,8 +3386,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -3620,8 +3398,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 3,
-        "rem": 19
+        "sold": 6,
+        "rem": 16
       },
       "PT": {
         "tot": 12,
@@ -3632,8 +3410,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 10,
-        "rem": 10
+        "sold": 11,
+        "rem": 9
       },
       "S": {
         "tot": 10,
@@ -3658,8 +3436,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 2,
+        "rem": 6
       },
       "DTP": {
         "tot": 4,
@@ -3682,8 +3460,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 1,
+        "rem": 7
       },
       "ER": {
         "tot": 8,
@@ -3694,8 +3472,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 4,
-        "rem": 18
+        "sold": 7,
+        "rem": 15
       },
       "PT": {
         "tot": 12,
@@ -3706,8 +3484,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 10,
-        "rem": 10
+        "sold": 11,
+        "rem": 9
       },
       "S": {
         "tot": 10,
@@ -3732,8 +3510,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 2,
+        "rem": 6
       },
       "DTP": {
         "tot": 4,
@@ -3768,8 +3546,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 5,
-        "rem": 17
+        "sold": 8,
+        "rem": 14
       },
       "PT": {
         "tot": 12,
@@ -3780,8 +3558,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 11,
-        "rem": 9
+        "sold": 12,
+        "rem": 8
       },
       "S": {
         "tot": 10,
@@ -3806,8 +3584,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "DTP": {
         "tot": 4,
@@ -3842,8 +3620,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 6,
-        "rem": 16
+        "sold": 7,
+        "rem": 15
       },
       "PT": {
         "tot": 12,
@@ -3880,14 +3658,14 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 4,
+        "rem": 4
       },
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "LDT": {
         "tot": 4,
@@ -3916,14 +3694,14 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 3,
-        "rem": 19
+        "sold": 4,
+        "rem": 18
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 2,
-        "rem": 10
+        "sold": 3,
+        "rem": 9
       },
       "SP": {
         "tot": 20,
@@ -3954,14 +3732,14 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "LDT": {
         "tot": 4,
@@ -3990,8 +3768,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 2,
-        "rem": 20
+        "sold": 3,
+        "rem": 19
       },
       "PT": {
         "tot": 12,
@@ -4028,8 +3806,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
@@ -4064,20 +3842,20 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 3,
-        "rem": 19
+        "sold": 4,
+        "rem": 18
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 0,
-        "rem": 12
+        "sold": 1,
+        "rem": 11
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 2,
-        "rem": 18
+        "sold": 3,
+        "rem": 17
       },
       "S": {
         "tot": 10,
@@ -4108,8 +3886,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 2,
-        "rem": 2
+        "sold": 1,
+        "rem": 3
       },
       "LDT": {
         "tot": 4,
@@ -4144,14 +3922,14 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 0,
-        "rem": 12
+        "sold": 1,
+        "rem": 11
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 4,
-        "rem": 16
+        "sold": 5,
+        "rem": 15
       },
       "S": {
         "tot": 10,
@@ -4218,14 +3996,14 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 0,
-        "rem": 12
+        "sold": 1,
+        "rem": 11
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 4,
-        "rem": 16
+        "sold": 5,
+        "rem": 15
       },
       "S": {
         "tot": 10,
@@ -4360,8 +4138,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 1,
-        "rem": 21
+        "sold": 2,
+        "rem": 20
       },
       "PT": {
         "tot": 12,
@@ -4404,8 +4182,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 2,
+        "rem": 2
       },
       "LDT": {
         "tot": 4,
@@ -4434,8 +4212,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 1,
-        "rem": 21
+        "sold": 2,
+        "rem": 20
       },
       "PT": {
         "tot": 12,
@@ -4478,8 +4256,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 3,
+        "rem": 1
       },
       "LDT": {
         "tot": 4,
@@ -4508,8 +4286,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 1,
-        "rem": 21
+        "sold": 2,
+        "rem": 20
       },
       "PT": {
         "tot": 12,
@@ -4520,8 +4298,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 10,
-        "rem": 10
+        "sold": 12,
+        "rem": 8
       },
       "S": {
         "tot": 10,
@@ -4552,8 +4330,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 1,
-        "rem": 3
+        "sold": 3,
+        "rem": 1
       },
       "LDT": {
         "tot": 4,
@@ -4582,8 +4360,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 1,
-        "rem": 21
+        "sold": 2,
+        "rem": 20
       },
       "PT": {
         "tot": 12,
@@ -4626,8 +4404,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 2,
-        "rem": 2
+        "sold": 3,
+        "rem": 1
       },
       "LDT": {
         "tot": 4,
@@ -4668,8 +4446,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 13,
-        "rem": 7
+        "sold": 11,
+        "rem": 9
       },
       "S": {
         "tot": 10,
@@ -4730,8 +4508,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 3,
-        "rem": 19
+        "sold": 4,
+        "rem": 18
       },
       "PT": {
         "tot": 12,
@@ -4804,8 +4582,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 3,
-        "rem": 19
+        "sold": 4,
+        "rem": 18
       },
       "PT": {
         "tot": 12,
@@ -4964,8 +4742,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 10,
-        "rem": 10
+        "sold": 11,
+        "rem": 9
       },
       "S": {
         "tot": 10,
@@ -5038,8 +4816,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 1,
-        "rem": 19
+        "sold": 2,
+        "rem": 18
       },
       "S": {
         "tot": 10,
@@ -5112,8 +4890,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 3,
-        "rem": 17
+        "sold": 5,
+        "rem": 15
       },
       "S": {
         "tot": 10,
@@ -5186,8 +4964,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 4,
-        "rem": 16
+        "sold": 3,
+        "rem": 17
       },
       "S": {
         "tot": 10,
@@ -5230,8 +5008,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 7,
-        "rem": 12
+        "sold": 4,
+        "rem": 15
       },
       "E": {
         "tot": 8,
@@ -5260,8 +5038,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 5,
-        "rem": 15
+        "sold": 4,
+        "rem": 16
       },
       "S": {
         "tot": 10,
@@ -5304,14 +5082,14 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 11,
-        "rem": 8
+        "sold": 8,
+        "rem": 11
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -5334,8 +5112,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 9,
-        "rem": 11
+        "sold": 6,
+        "rem": 14
       },
       "S": {
         "tot": 10,
@@ -5378,14 +5156,14 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 10,
-        "rem": 9
+        "sold": 9,
+        "rem": 10
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 0,
-        "rem": 8
+        "sold": 2,
+        "rem": 6
       },
       "ER": {
         "tot": 8,
@@ -5396,8 +5174,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 2,
-        "rem": 20
+        "sold": 3,
+        "rem": 19
       },
       "PT": {
         "tot": 12,
@@ -5408,8 +5186,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 11,
-        "rem": 9
+        "sold": 8,
+        "rem": 12
       },
       "S": {
         "tot": 10,
@@ -5428,14 +5206,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 5,
+        "rem": 3
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
@@ -5452,14 +5230,14 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 11,
-        "rem": 8
+        "sold": 10,
+        "rem": 9
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 0,
-        "rem": 8
+        "sold": 2,
+        "rem": 6
       },
       "ER": {
         "tot": 8,
@@ -5470,8 +5248,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 5,
-        "rem": 17
+        "sold": 7,
+        "rem": 15
       },
       "PT": {
         "tot": 12,
@@ -5482,8 +5260,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 11,
-        "rem": 9
+        "sold": 8,
+        "rem": 12
       },
       "S": {
         "tot": 10,
@@ -5502,14 +5280,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 4,
+        "rem": 4
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
@@ -5520,20 +5298,20 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 0,
-        "rem": 4
+        "sold": 1,
+        "rem": 3
       },
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 9,
-        "rem": 10
+        "sold": 10,
+        "rem": 9
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -5544,20 +5322,20 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 9,
-        "rem": 13
+        "sold": 10,
+        "rem": 12
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 6,
-        "rem": 6
+        "sold": 7,
+        "rem": 5
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 11,
-        "rem": 9
+        "sold": 13,
+        "rem": 7
       },
       "S": {
         "tot": 10,
@@ -5582,8 +5360,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "DTP": {
         "tot": 4,
@@ -5594,14 +5372,14 @@
       "LDT": {
         "tot": 4,
         "ooo": 0,
-        "sold": 0,
-        "rem": 4
+        "sold": 1,
+        "rem": 3
       },
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 10,
-        "rem": 9
+        "sold": 9,
+        "rem": 10
       },
       "E": {
         "tot": 8,
@@ -5624,14 +5402,14 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 5,
-        "rem": 7
+        "sold": 6,
+        "rem": 6
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 14,
-        "rem": 6
+        "sold": 15,
+        "rem": 5
       },
       "S": {
         "tot": 10,
@@ -5650,14 +5428,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "DTP": {
         "tot": 4,
@@ -5692,20 +5470,20 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 13,
-        "rem": 9
+        "sold": 15,
+        "rem": 7
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 6,
-        "rem": 6
+        "sold": 7,
+        "rem": 5
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 12,
-        "rem": 8
+        "sold": 13,
+        "rem": 7
       },
       "S": {
         "tot": 10,
@@ -5724,14 +5502,14 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 4,
+        "rem": 4
       },
       "DTP": {
         "tot": 4,
@@ -5766,8 +5544,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 11,
-        "rem": 11
+        "sold": 14,
+        "rem": 8
       },
       "PT": {
         "tot": 12,
@@ -5778,8 +5556,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 7,
-        "rem": 13
+        "sold": 6,
+        "rem": 14
       },
       "S": {
         "tot": 10,
@@ -5798,8 +5576,8 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "F": {
         "tot": 8,
@@ -5840,8 +5618,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 9,
-        "rem": 13
+        "sold": 12,
+        "rem": 10
       },
       "PT": {
         "tot": 12,
@@ -5852,8 +5630,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 7,
-        "rem": 13
+        "sold": 6,
+        "rem": 14
       },
       "S": {
         "tot": 10,
@@ -5872,8 +5650,8 @@
       "DF": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "F": {
         "tot": 8,
@@ -5914,8 +5692,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 6,
-        "rem": 16
+        "sold": 9,
+        "rem": 13
       },
       "PT": {
         "tot": 12,
@@ -5926,8 +5704,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 4,
-        "rem": 16
+        "sold": 5,
+        "rem": 15
       },
       "S": {
         "tot": 10,
@@ -5988,8 +5766,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 7,
-        "rem": 15
+        "sold": 10,
+        "rem": 12
       },
       "PT": {
         "tot": 12,
@@ -6000,8 +5778,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 4,
-        "rem": 16
+        "sold": 5,
+        "rem": 15
       },
       "S": {
         "tot": 10,
@@ -6062,8 +5840,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 6,
-        "rem": 16
+        "sold": 7,
+        "rem": 15
       },
       "PT": {
         "tot": 12,
@@ -6074,8 +5852,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 5,
-        "rem": 15
+        "sold": 6,
+        "rem": 14
       },
       "S": {
         "tot": 10,
@@ -6340,8 +6118,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 6,
-        "rem": 13
+        "sold": 4,
+        "rem": 15
       },
       "E": {
         "tot": 8,
@@ -6370,8 +6148,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 2,
-        "rem": 18
+        "sold": 3,
+        "rem": 17
       },
       "S": {
         "tot": 10,
@@ -6414,8 +6192,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 7,
-        "rem": 12
+        "sold": 5,
+        "rem": 14
       },
       "E": {
         "tot": 8,
@@ -6444,8 +6222,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 1,
-        "rem": 19
+        "sold": 2,
+        "rem": 18
       },
       "S": {
         "tot": 10,
@@ -6488,8 +6266,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 6,
-        "rem": 13
+        "sold": 4,
+        "rem": 15
       },
       "E": {
         "tot": 8,
@@ -6592,8 +6370,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 1,
-        "rem": 19
+        "sold": 2,
+        "rem": 18
       },
       "S": {
         "tot": 10,
@@ -6660,14 +6438,14 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 2,
-        "rem": 10
+        "sold": 3,
+        "rem": 9
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 2,
-        "rem": 18
+        "sold": 3,
+        "rem": 17
       },
       "S": {
         "tot": 10,
@@ -6710,8 +6488,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 1,
-        "rem": 18
+        "sold": 2,
+        "rem": 17
       },
       "E": {
         "tot": 8,
@@ -6734,14 +6512,14 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 2,
-        "rem": 10
+        "sold": 3,
+        "rem": 9
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 2,
-        "rem": 18
+        "sold": 3,
+        "rem": 17
       },
       "S": {
         "tot": 10,
@@ -6784,8 +6562,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 1,
-        "rem": 18
+        "sold": 2,
+        "rem": 17
       },
       "E": {
         "tot": 8,
@@ -6808,14 +6586,14 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 3,
-        "rem": 9
+        "sold": 4,
+        "rem": 8
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 2,
-        "rem": 18
+        "sold": 3,
+        "rem": 17
       },
       "S": {
         "tot": 10,
@@ -6988,8 +6766,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "DTP": {
         "tot": 4,
@@ -7006,8 +6784,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 5,
-        "rem": 14
+        "sold": 6,
+        "rem": 13
       },
       "E": {
         "tot": 8,
@@ -7062,8 +6840,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
@@ -7080,8 +6858,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 3,
-        "rem": 16
+        "sold": 4,
+        "rem": 15
       },
       "E": {
         "tot": 8,
@@ -7136,8 +6914,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
@@ -7154,8 +6932,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 4,
-        "rem": 15
+        "sold": 5,
+        "rem": 14
       },
       "E": {
         "tot": 8,
@@ -7210,8 +6988,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 4,
-        "rem": 4
+        "sold": 5,
+        "rem": 3
       },
       "DTP": {
         "tot": 4,
@@ -7228,8 +7006,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 3,
-        "rem": 16
+        "sold": 4,
+        "rem": 15
       },
       "E": {
         "tot": 8,
@@ -7284,8 +7062,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 5,
-        "rem": 3
+        "sold": 6,
+        "rem": 2
       },
       "DTP": {
         "tot": 4,
@@ -7358,8 +7136,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 4,
+        "rem": 4
       },
       "DTP": {
         "tot": 4,
@@ -7382,8 +7160,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -7432,8 +7210,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 3,
-        "rem": 5
+        "sold": 4,
+        "rem": 4
       },
       "DTP": {
         "tot": 4,
@@ -7456,8 +7234,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -7480,8 +7258,8 @@
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 4,
-        "rem": 16
+        "sold": 5,
+        "rem": 15
       },
       "S": {
         "tot": 10,
@@ -7530,8 +7308,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 2,
+        "rem": 6
       },
       "ER": {
         "tot": 8,
@@ -7548,14 +7326,14 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 0,
-        "rem": 12
+        "sold": 1,
+        "rem": 11
       },
       "SP": {
         "tot": 20,
         "ooo": 0,
-        "sold": 2,
-        "rem": 18
+        "sold": 3,
+        "rem": 17
       },
       "S": {
         "tot": 10,
@@ -7604,8 +7382,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 0,
-        "rem": 8
+        "sold": 1,
+        "rem": 7
       },
       "ER": {
         "tot": 8,
@@ -7622,8 +7400,8 @@
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 0,
-        "rem": 12
+        "sold": 1,
+        "rem": 11
       },
       "SP": {
         "tot": 20,
@@ -7660,8 +7438,8 @@
       "DTP": {
         "tot": 4,
         "ooo": 0,
-        "sold": 0,
-        "rem": 4
+        "sold": 1,
+        "rem": 3
       },
       "LDT": {
         "tot": 4,
@@ -7690,14 +7468,14 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 2,
-        "rem": 20
+        "sold": 3,
+        "rem": 19
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 3,
-        "rem": 9
+        "sold": 4,
+        "rem": 8
       },
       "SP": {
         "tot": 20,
@@ -7764,14 +7542,14 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 3,
-        "rem": 19
+        "sold": 5,
+        "rem": 17
       },
       "PT": {
         "tot": 12,
         "ooo": 0,
-        "sold": 3,
-        "rem": 9
+        "sold": 4,
+        "rem": 8
       },
       "SP": {
         "tot": 20,
@@ -7802,8 +7580,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 0,
-        "rem": 8
+        "sold": 1,
+        "rem": 7
       },
       "DTP": {
         "tot": 4,
@@ -7820,8 +7598,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 2,
-        "rem": 17
+        "sold": 3,
+        "rem": 16
       },
       "E": {
         "tot": 8,
@@ -7838,8 +7616,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 2,
-        "rem": 20
+        "sold": 4,
+        "rem": 18
       },
       "PT": {
         "tot": 12,
@@ -7876,8 +7654,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 0,
-        "rem": 8
+        "sold": 1,
+        "rem": 7
       },
       "DTP": {
         "tot": 4,
@@ -7894,8 +7672,8 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 2,
-        "rem": 17
+        "sold": 3,
+        "rem": 16
       },
       "E": {
         "tot": 8,
@@ -7912,8 +7690,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 1,
-        "rem": 21
+        "sold": 3,
+        "rem": 19
       },
       "PT": {
         "tot": 12,
@@ -7950,8 +7728,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 0,
-        "rem": 8
+        "sold": 1,
+        "rem": 7
       },
       "DTP": {
         "tot": 4,
@@ -7968,14 +7746,14 @@
       "DT": {
         "tot": 19,
         "ooo": 0,
-        "sold": 1,
-        "rem": 18
+        "sold": 2,
+        "rem": 17
       },
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -7986,8 +7764,8 @@
       "PD": {
         "tot": 22,
         "ooo": 0,
-        "sold": 1,
-        "rem": 21
+        "sold": 3,
+        "rem": 19
       },
       "PT": {
         "tot": 12,
@@ -8024,8 +7802,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 2,
+        "rem": 6
       },
       "DTP": {
         "tot": 4,
@@ -8048,8 +7826,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "ER": {
         "tot": 8,
@@ -8098,8 +7876,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 2,
-        "rem": 6
+        "sold": 3,
+        "rem": 5
       },
       "DTP": {
         "tot": 4,
@@ -8122,8 +7900,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 2,
+        "rem": 6
       },
       "ER": {
         "tot": 8,
@@ -8172,8 +7950,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 2,
+        "rem": 6
       },
       "DTP": {
         "tot": 4,
@@ -8196,8 +7974,8 @@
       "E": {
         "tot": 8,
         "ooo": 0,
-        "sold": 0,
-        "rem": 8
+        "sold": 1,
+        "rem": 7
       },
       "ER": {
         "tot": 8,
@@ -8246,8 +8024,8 @@
       "F": {
         "tot": 8,
         "ooo": 0,
-        "sold": 1,
-        "rem": 7
+        "sold": 2,
+        "rem": 6
       },
       "DTP": {
         "tot": 4,
