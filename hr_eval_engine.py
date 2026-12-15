@@ -876,7 +876,11 @@ def export_filled_hr_workbook(
         ws["D35"].value = gm_data.get("gm_rec_category") or None
         ws["H35"].value = gm_data.get("gm_rec_reason") or None
 
-        # 選填：於第 39 列簽名格寫入電子簽核標記（不影響『匯出』分頁任何公式）
+        # 選填：於第 39 列簽名格寫入電子簽核標記（並同步第 38 列主管簽名標題，不影響『匯出』分頁任何公式）
+        if emp.get("l1_manager"):
+            ws["D38"].value = f"第一層主管簽名（{emp['l1_manager']}）"
+        if emp.get("l2_manager"):
+            ws["H38"].value = f"第二層主管簽名（{emp['l2_manager']}）"
         if write_signatures:
             self_d = st_rec.get("SELF") or {}
             if self_d.get("status") == "SUBMITTED":
@@ -1453,10 +1457,11 @@ def initialize_or_import_period_from_xlsx(
         ws_meta.clear()
         ws_meta.update(values=final_meta_matrix, range_name="A1", value_input_option="RAW")
 
-        # 2. 更新 Roster（保留既有員工自訂 PIN 碼，以及館長已手動調整之考核職位／題綱覆寫，避免重匯總部檔時洗回舊職位）
+        # 2. 更新 Roster（保留既有員工自訂 PIN 碼，以及館長已手動調整之考核職位／題綱／一二層主管覆寫，避免重匯總部檔時洗回舊設定）
         ros_rows = ws_ros.get_all_values()
         existing_pins = {}
         existing_overrides = {}
+        existing_mgr_overrides = {}
         keep_ros_rows = [ROSTER_COLS]
         for rr in ros_rows[1:]:
             if not any(rr):
@@ -1465,11 +1470,15 @@ def initialize_or_import_period_from_xlsx(
                 eid_old = clean_emp_id(rr[3] if len(rr) > 3 else "")
                 pin_old = str(rr[12] if len(rr) > 12 else "").strip()
                 role_old = str(rr[8] if len(rr) > 8 else "").strip()
+                l1_old = str(rr[10] if len(rr) > 10 else "").strip()
+                l2_old = str(rr[11] if len(rr) > 11 else "").strip()
                 schema_old = str(rr[13] if len(rr) > 13 else "").strip()
                 if eid_old and pin_old:
                     existing_pins[eid_old] = pin_old
                 if eid_old and role_old and schema_old:
                     existing_overrides[eid_old] = (role_old, schema_old)
+                if eid_old and (l1_old or l2_old):
+                    existing_mgr_overrides[eid_old] = (l1_old, l2_old)
             else:
                 keep_ros_rows.append(rr[:len(ROSTER_COLS)] + [""] * max(0, len(ROSTER_COLS) - len(rr)))
 
@@ -1489,6 +1498,16 @@ def initialize_or_import_period_from_xlsx(
                         schema_json_final = ov_schema
                     except Exception:
                         pass
+            l1_final = r["l1_manager"]
+            l2_final = r["l2_manager"]
+            if eid in existing_mgr_overrides:
+                ov_l1, ov_l2 = existing_mgr_overrides[eid]
+                if ov_l1:
+                    l1_final = ov_l1
+                    r["l1_manager"] = ov_l1
+                if ov_l2:
+                    l2_final = ov_l2
+                    r["l2_manager"] = ov_l2
             keep_ros_rows.append([
                 period,
                 r["seq"],
@@ -1500,8 +1519,8 @@ def initialize_or_import_period_from_xlsx(
                 r["title"],
                 role_final,
                 r["hire_date"],
-                r["l1_manager"],
-                r["l2_manager"],
+                l1_final,
+                l2_final,
                 pin_final,
                 schema_json_final,
             ])
