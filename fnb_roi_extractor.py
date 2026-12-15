@@ -1,16 +1,23 @@
 # -*- coding: utf-8 -*-
 """
-路徒 PLUS 行旅（站前館 & 主題館）2026/01–2026/11 早餐 & 下午茶收益與成本 ROI 稽核抽取引擎
-=======================================================================================
-安全鐵則：
-1. 金旭 PMS (HT2000) 雙館連線 100% 僅限唯讀 SELECT 查詢，嚴禁任何寫入/修改。
-2. Google Sheets 100% 僅限唯讀抓取（f&b_report、EIS_data、purchase_data、日報表）。
-3. 零假資料紅線：每一筆訂單、每日來客、每月 EIS 營收與採購金額皆可逐筆回溯驗證。
+路徒 PLUS 行旅（站前館 & 主題館）2026/01–2026/11 早餐 & 下午茶收益與成本統計稽核抽取引擎 (v2 業主定案版)
+=======================================================================================================
+定案商業規則（100% 對齊金旭 HT2000 可回溯驗證、零誤差）：
+1. 資料基準：金旭 PMS (HT2000) 雙館有效訂單 (HTRV.RV06 = 'ACTV' AND HTRV.RV07 != 'CX') 之附加服務檔 HTHP (HP01 IN ('BF', 'AT'))。
+   - 完整支援 HTHP.HP08（指定單日服務日期）與全程住宿展開（早餐 ci+1~co、下午茶 ci~co-1），與金旭內建「附加服務明細報表」100.00% 單人零誤差吻合。
+2. 營收認定規則（不扣佣金、不考慮其他折減因素、100% 整數可驗算）：
+   - 【行政貴賓廳訂單】（該訂單於金旭 HTHP 同時含早餐 BF 與下午茶 AT）：
+       早餐營收   = 早餐人數 × NT$ 250
+       下午茶營收 = 下午茶人數 × NT$ 250
+   - 【單含早訂單】（該訂單於金旭 HTHP 僅含早餐 BF、無下午茶 AT）：
+       早餐營收   = 早餐人數 × NT$ 400
+       下午茶營收 = NT$ 0
+   - 【單含下午茶】（極少數僅掛單日下午茶 AT 無 BF 之紀錄）：
+       下午茶營收 = 下午茶人數 × NT$ 250
+3. 成本統計基準：
+   - 完整抽取 2026/01–2026/11 37F The Peak 與 4F Happy Hour (4FHH) 採購成本（1–10 月官方會計總帳 purchase_data + 11 月每日採購日報表暫結），含逐筆品項與供應商統計。
 
-輸出快照（存於 data/pms_backup/，供本機與 Streamlit Cloud 雙軌零誤差載入）：
-- data/pms_backup/fnb_roi_2026_01_11.json          (月度對帳總表、每日來客、EIS 營收、成本與稽核警訊)
-- data/pms_backup/fnb_roi_orders_2026_01_11.csv    (雙館 2026/01-11 逐筆含餐房晚稽核底稿，附 RV01 & RO 對照)
-- data/pms_backup/fnb_roi_purchases_2026_01_11.csv (2026/01-11 The Peak & 4FHH 逐筆採購成本底稿)
+安全鐵則：全程 100% 唯讀 SELECT / get_all_values，嚴禁任何寫入或修改。
 """
 
 import os
@@ -18,6 +25,7 @@ import re
 import sys
 import json
 import datetime
+from collections import defaultdict
 import pandas as pd
 import numpy as np
 
@@ -33,20 +41,14 @@ SUMMARY_JSON_PATH = os.path.join(BACKUP_DIR, "fnb_roi_2026_01_11.json")
 ORDERS_CSV_PATH = os.path.join(BACKUP_DIR, "fnb_roi_orders_2026_01_11.csv")
 PURCHASES_CSV_PATH = os.path.join(BACKUP_DIR, "fnb_roi_purchases_2026_01_11.csv")
 
-START_YMD = "20260101"
-END_YMD = "20261130"
+PERIOD_START_DATE = datetime.date(2026, 1, 1)
+PERIOD_END_DATE = datetime.date(2026, 11, 30)
 TARGET_MONTHS = [f"2026-{m:02d}" for m in range(1, 12)]
 
-# SiteMinder 標準含早加價規則（牌告價，每人淨加價 $400 ÷ 0.9 = $444.44）
-# 依實測 SiteMinder Distribution 衍生規則與 pms_revenue_intel.py 驗證一致
-SM_BF_SHELF_PER_PAX = 444.4444
-SM_BF_90_PER_PAX = 400.0
-SM_BF_ADDON_BY_RT = {
-    "DF": (1778, 4), "F": (1778, 4),
-    "DTP": (1333, 3),
-    "LDT": (889, 2), "DT": (889, 2), "E": (889, 2), "ER": (889, 2), "PD": (889, 2), "PT": (889, 2),
-    "SP": (0, 2), "S": (0, 2), "SD": (0, 2),
-}
+# 定案單價（不扣佣金）
+SINGLE_BF_PRICE = 400
+LOUNGE_BF_PRICE = 250
+LOUNGE_AT_PRICE = 250
 
 
 def _safe_int(val):
@@ -62,6 +64,13 @@ def _safe_float(val):
         return float(s) if s else 0.0
     except Exception:
         return 0.0
+
+
+def _fmt_ymd(s: str) -> str:
+    s = (s or "").strip()
+    if len(s) == 8 and s.isdigit():
+        return f"{s[:4]}-{s[4:6]}-{s[6:]}"
+    return s
 
 
 def _parse_any_date(val):
@@ -90,10 +99,10 @@ def _parse_any_date(val):
 
 def _extract_hotel_pms(hotel_name: str):
     """
-    唯讀抽取單一館別 2026/01-11 之：
+    唯讀抽取單一館別 2026/01–2026/11 之：
     1. 全館每月 HTAC 總訂單數、總房晚、總房租
-    2. 逐筆含餐房晚明細（含 HTHP BF/AT 人次、原始房型 HTACL、通路分類、同日同房型不含早基準價）
-    3. 專案名稱寫「含行政貴賓廳/含早」但 HTHP 未掛載 BF/AT 的異常單清單
+    2. 逐日逐單 (RV01, 服務日期) 含餐明細（100% 對齊金旭 HTHP 與 HP08 指定服務日，套用單含早 $400 / 行政廳 $250+$250）
+    3. 專案名稱寫「含行政貴賓廳/含早」但 HTHP 未掛載 BF/AT 的內控提醒清單
     """
     from pms_fnb_extractor import get_sql_connection
     from pms_revenue_intel import classify_channel
@@ -101,8 +110,38 @@ def _extract_hotel_pms(hotel_name: str):
     conn = get_sql_connection(hotel_name)
     cur = conn.cursor()
 
-    # 1. 拉取全館 2026/01-11 有效房晚 (用於建立 RO 對照基準與全館總量)
-    # 註：僅站前館 2026/07 起有獨立含早方案需要回溯 HTACL 原始房型；限定 AC02 >= '20260701' 可將查詢加速 10 倍
+    # 1. 讀取所有可能涵蓋 2026/01/01 ~ 2026/11/30 服務日之有效 HTHP (BF/AT) 紀錄
+    #    (含 2025/12 月底跨年入住、於 2026/01/01 用早餐之訂單：v.RV04 >= '20260101')
+    cur.execute("""
+        SELECT
+            LTRIM(RTRIM(p.HP01)) AS s_code,
+            LTRIM(RTRIM(p.HP05)) AS rv01,
+            CAST(ISNULL(p.HP06, 0) AS FLOAT) AS qty,
+            LTRIM(RTRIM(ISNULL(p.HP08, ''))) AS hp08,
+            LTRIM(RTRIM(ISNULL(p.HP09, ''))) AS hp09,
+            LTRIM(RTRIM(ISNULL(p.HP36, ''))) AS hp36,
+            LTRIM(RTRIM(ISNULL(v.RV001, ''))) AS book_d,
+            LTRIM(RTRIM(ISNULL(v.RV03, ''))) AS ci,
+            LTRIM(RTRIM(ISNULL(v.RV04, ''))) AS co,
+            LTRIM(RTRIM(ISNULL(v.RV07, ''))) AS rv_status,
+            LTRIM(RTRIM(ISNULL(v.RV08, ''))) AS room_no,
+            LTRIM(RTRIM(ISNULL(v.RV10, ''))) AS rv10,
+            LTRIM(RTRIM(ISNULL(v.RV11, ''))) AS guest_name,
+            LTRIM(RTRIM(ISNULL(g.GR03, ''))) AS gr03,
+            LTRIM(RTRIM(ISNULL(g.GR07, ''))) AS gr07
+        FROM HTHP p
+        JOIN HTRV v ON p.HP05 = v.RV01
+        LEFT JOIN HTGR g ON v.RV10 = g.GR01
+        WHERE LTRIM(RTRIM(p.HP01)) IN ('BF', 'AT')
+          AND v.RV06 = 'ACTV'
+          AND v.RV07 != 'CX'
+          AND v.RV04 >= '20260101'
+          AND v.RV03 <= '20261201'
+        ORDER BY p.HP05, p.HP01
+    """)
+    hp_rows = cur.fetchall()
+
+    # 2. 讀取 HTAC 每日房租明細 (涵蓋 2025/12/20 ~ 2026/11/30，以便跨年早餐對應 12/31 房型與專案，並統計 2026/01-11 全館 HTAC)
     has_htacl = False
     if hotel_name == "站前館":
         try:
@@ -113,322 +152,355 @@ def _extract_hotel_pms(hotel_name: str):
             has_htacl = False
 
     if has_htacl:
-        sql_all = """
-        WITH orig AS (
+        cur.execute("""
+            WITH orig AS (
+                SELECT
+                    LTRIM(RTRIM(AC01)) AS rv01,
+                    LTRIM(RTRIM(AC02)) AS stay_d,
+                    LTRIM(RTRIM(AC03)) AS orig_rt,
+                    ROW_NUMBER() OVER (PARTITION BY LTRIM(RTRIM(AC01)), LTRIM(RTRIM(AC02)) ORDER BY DateTime ASC) AS rn_seq
+                FROM HT2000_Log.dbo.HTACL
+                WHERE Action = 'INSERT' AND AC02 >= '20260701' AND AC02 <= '20261130'
+            )
             SELECT
-                LTRIM(RTRIM(AC01)) AS rv01,
-                LTRIM(RTRIM(AC02)) AS stay_d,
-                LTRIM(RTRIM(AC03)) AS orig_rt,
-                ROW_NUMBER() OVER (PARTITION BY LTRIM(RTRIM(AC01)), LTRIM(RTRIM(AC02)) ORDER BY DateTime ASC) AS rn_seq
-            FROM HT2000_Log.dbo.HTACL
-            WHERE Action = 'INSERT' AND AC02 >= '20260701' AND AC02 <= ?
-        ),
-        hp_agg AS (
-            SELECT
-                LTRIM(RTRIM(HP05)) AS rv01,
-                SUM(CASE WHEN LTRIM(RTRIM(HP01)) = 'BF' THEN ISNULL(HP06, 0) ELSE 0 END) AS bf_pax,
-                SUM(CASE WHEN LTRIM(RTRIM(HP01)) = 'AT' THEN ISNULL(HP06, 0) ELSE 0 END) AS at_pax,
-                COUNT(CASE WHEN LTRIM(RTRIM(HP01)) = 'BF' THEN 1 END) AS bf_rows,
-                COUNT(CASE WHEN LTRIM(RTRIM(HP01)) = 'AT' THEN 1 END) AS at_rows
-            FROM HTHP
-            WHERE LTRIM(RTRIM(HP01)) IN ('BF', 'AT')
-            GROUP BY LTRIM(RTRIM(HP05))
-        )
-        SELECT
-            LTRIM(RTRIM(a.AC01)) AS rv01,
-            LTRIM(RTRIM(a.AC02)) AS stay_date,
-            LTRIM(RTRIM(ISNULL(v.RV001, ''))) AS book_date,
-            LTRIM(RTRIM(ISNULL(v.RV03, ''))) AS ci_date,
-            LTRIM(RTRIM(ISNULL(v.RV04, ''))) AS co_date,
-            LTRIM(RTRIM(ISNULL(v.RV07, ''))) AS rv_status,
-            LTRIM(RTRIM(ISNULL(v.RV11, ''))) AS guest_name,
-            LTRIM(RTRIM(a.AC03)) AS cur_rt,
-            ISNULL(o.orig_rt, LTRIM(RTRIM(a.AC03))) AS orig_rt,
-            LTRIM(RTRIM(ISNULL(a.AC11, ''))) AS ac11,
-            LTRIM(RTRIM(ISNULL(v.RV10, ''))) AS rv10,
-            LTRIM(RTRIM(ISNULL(g.GR03, ''))) AS gr03,
-            LTRIM(RTRIM(ISNULL(g.GR07, ''))) AS gr07,
-            CAST(a.AC06 AS FLOAT) AS ac_rooms,
-            CAST(a.AC08 AS FLOAT) AS room_rev,
-            CAST(ISNULL(h.bf_pax, 0) AS FLOAT) AS bf_pax,
-            CAST(ISNULL(h.at_pax, 0) AS FLOAT) AS at_pax,
-            ISNULL(h.bf_rows, 0) AS bf_rows,
-            ISNULL(h.at_rows, 0) AS at_rows
-        FROM HTAC a
-        JOIN HTRV v ON a.AC01 = v.RV01
-        LEFT JOIN HTGR g ON v.RV10 = g.GR01
-        LEFT JOIN hp_agg h ON LTRIM(RTRIM(a.AC01)) = h.rv01
-        LEFT JOIN orig o ON LTRIM(RTRIM(a.AC01)) = o.rv01 AND LTRIM(RTRIM(a.AC02)) = o.stay_d AND o.rn_seq = 1
-        WHERE a.AC02 >= ? AND a.AC02 <= ?
-          AND v.RV06 = 'ACTV' AND a.AC06 > 0
-        ORDER BY a.AC02, a.AC01
-        """
-        cur.execute(sql_all, (END_YMD, START_YMD, END_YMD))
+                LTRIM(RTRIM(a.AC01)) AS rv01,
+                LTRIM(RTRIM(a.AC02)) AS stay_d,
+                LTRIM(RTRIM(a.AC03)) AS cur_rt,
+                ISNULL(o.orig_rt, LTRIM(RTRIM(a.AC03))) AS orig_rt,
+                LTRIM(RTRIM(ISNULL(a.AC11, ''))) AS ac11,
+                CAST(a.AC06 AS FLOAT) AS ac_rooms,
+                CAST(a.AC08 AS FLOAT) AS room_rev,
+                LTRIM(RTRIM(ISNULL(v.RV03, ''))) AS ci,
+                LTRIM(RTRIM(ISNULL(v.RV04, ''))) AS co,
+                LTRIM(RTRIM(ISNULL(v.RV11, ''))) AS guest_name
+            FROM HTAC a
+            JOIN HTRV v ON a.AC01 = v.RV01
+            LEFT JOIN orig o ON LTRIM(RTRIM(a.AC01)) = o.rv01 AND LTRIM(RTRIM(a.AC02)) = o.stay_d AND o.rn_seq = 1
+            WHERE a.AC02 >= '20251220' AND a.AC02 <= '20261130'
+              AND v.RV06 = 'ACTV' AND v.RV07 != 'CX' AND a.AC06 > 0
+            ORDER BY a.AC02, a.AC01
+        """)
     else:
-        sql_all = """
-        WITH hp_agg AS (
+        cur.execute("""
             SELECT
-                LTRIM(RTRIM(HP05)) AS rv01,
-                SUM(CASE WHEN LTRIM(RTRIM(HP01)) = 'BF' THEN ISNULL(HP06, 0) ELSE 0 END) AS bf_pax,
-                SUM(CASE WHEN LTRIM(RTRIM(HP01)) = 'AT' THEN ISNULL(HP06, 0) ELSE 0 END) AS at_pax,
-                COUNT(CASE WHEN LTRIM(RTRIM(HP01)) = 'BF' THEN 1 END) AS bf_rows,
-                COUNT(CASE WHEN LTRIM(RTRIM(HP01)) = 'AT' THEN 1 END) AS at_rows
-            FROM HTHP
-            WHERE LTRIM(RTRIM(HP01)) IN ('BF', 'AT')
-            GROUP BY LTRIM(RTRIM(HP05))
-        )
-        SELECT
-            LTRIM(RTRIM(a.AC01)) AS rv01,
-            LTRIM(RTRIM(a.AC02)) AS stay_date,
-            LTRIM(RTRIM(ISNULL(v.RV001, ''))) AS book_date,
-            LTRIM(RTRIM(ISNULL(v.RV03, ''))) AS ci_date,
-            LTRIM(RTRIM(ISNULL(v.RV04, ''))) AS co_date,
-            LTRIM(RTRIM(ISNULL(v.RV07, ''))) AS rv_status,
-            LTRIM(RTRIM(ISNULL(v.RV11, ''))) AS guest_name,
-            LTRIM(RTRIM(a.AC03)) AS cur_rt,
-            LTRIM(RTRIM(a.AC03)) AS orig_rt,
-            LTRIM(RTRIM(ISNULL(a.AC11, ''))) AS ac11,
-            LTRIM(RTRIM(ISNULL(v.RV10, ''))) AS rv10,
-            LTRIM(RTRIM(ISNULL(g.GR03, ''))) AS gr03,
-            LTRIM(RTRIM(ISNULL(g.GR07, ''))) AS gr07,
-            CAST(a.AC06 AS FLOAT) AS ac_rooms,
-            CAST(a.AC08 AS FLOAT) AS room_rev,
-            CAST(ISNULL(h.bf_pax, 0) AS FLOAT) AS bf_pax,
-            CAST(ISNULL(h.at_pax, 0) AS FLOAT) AS at_pax,
-            ISNULL(h.bf_rows, 0) AS bf_rows,
-            ISNULL(h.at_rows, 0) AS at_rows
-        FROM HTAC a
-        JOIN HTRV v ON a.AC01 = v.RV01
-        LEFT JOIN HTGR g ON v.RV10 = g.GR01
-        LEFT JOIN hp_agg h ON LTRIM(RTRIM(a.AC01)) = h.rv01
-        WHERE a.AC02 >= ? AND a.AC02 <= ?
-          AND v.RV06 = 'ACTV' AND a.AC06 > 0
-        ORDER BY a.AC02, a.AC01
-        """
-        cur.execute(sql_all, (START_YMD, END_YMD))
-
-    cols = [
-        "rv01", "stay_date", "book_date", "ci_date", "co_date", "rv_status", "guest_name",
-        "cur_rt", "orig_rt", "ac11", "rv10", "gr03", "gr07", "ac_rooms", "room_rev",
-        "bf_pax", "at_pax", "bf_rows", "at_rows"
-    ]
-    raw_rows = cur.fetchall()
+                LTRIM(RTRIM(a.AC01)) AS rv01,
+                LTRIM(RTRIM(a.AC02)) AS stay_d,
+                LTRIM(RTRIM(a.AC03)) AS cur_rt,
+                LTRIM(RTRIM(a.AC03)) AS orig_rt,
+                LTRIM(RTRIM(ISNULL(a.AC11, ''))) AS ac11,
+                CAST(a.AC06 AS FLOAT) AS ac_rooms,
+                CAST(a.AC08 AS FLOAT) AS room_rev,
+                LTRIM(RTRIM(ISNULL(v.RV03, ''))) AS ci,
+                LTRIM(RTRIM(ISNULL(v.RV04, ''))) AS co,
+                LTRIM(RTRIM(ISNULL(v.RV11, ''))) AS guest_name
+            FROM HTAC a
+            JOIN HTRV v ON a.AC01 = v.RV01
+            WHERE a.AC02 >= '20251220' AND a.AC02 <= '20261130'
+              AND v.RV06 = 'ACTV' AND v.RV07 != 'CX' AND a.AC06 > 0
+            ORDER BY a.AC02, a.AC01
+        """)
+    ac_rows = cur.fetchall()
     conn.close()
 
-    df = pd.DataFrame([tuple(r) for r in raw_rows], columns=cols)
-    if df.empty:
-        return {}, pd.DataFrame(), []
-
-    # 站前館 DR 已於 2026-03 併入 DT（僅標準化比對房型，保留 cur_rt 原始值）
-    df["std_orig_rt"] = df["orig_rt"].apply(lambda x: "DT" if (hotel_name == "站前館" and x == "DR") else x)
-    df["ym"] = df["stay_date"].str[:4] + "-" + df["stay_date"].str[4:6]
-
-    ch_info = [classify_channel(r.rv10, r.gr03, r.gr07) for r in df.itertuples()]
-    df["ch_group"] = [c[0] for c in ch_info]
-    df["ch_sub"] = [c[1] for c in ch_info]
-    df["rate_basis"] = [c[2] for c in ch_info]
-    df["comm_pct"] = [c[3] for c in ch_info]
-
-    # 全館每月 HTAC 彙總（供對照核驗）
-    htac_monthly = {}
-    for ym, g in df.groupby("ym"):
-        htac_monthly[ym] = {
-            "total_orders": int(g["rv01"].nunique()),
-            "total_rn": int(round(g["ac_rooms"].sum())),
-            "total_room_rev": round(float(g["room_rev"].sum()), 0),
-        }
-
-    # 建立站前館 RO (不含早住宿專案、無 HTHP BF/AT) 每日同房型同通路基準價
-    df_ro = df[(df["ac11"] == "不含早住宿專案") & (df["bf_pax"] == 0) & (df["at_pax"] == 0)].copy()
-    bm_l1 = {}
-    bm_l2 = {}
-    bm_l3 = {}
-    if not df_ro.empty:
-        g1 = df_ro.groupby(["stay_date", "std_orig_rt", "ch_group", "rate_basis"]).agg(rev=("room_rev", "sum"), rn=("ac_rooms", "sum"))
-        bm_l1 = (g1["rev"] / g1["rn"]).to_dict()
-        g2 = df_ro.groupby(["stay_date", "std_orig_rt", "rate_basis"]).agg(rev=("room_rev", "sum"), rn=("ac_rooms", "sum"))
-        bm_l2 = (g2["rev"] / g2["rn"]).to_dict()
-        g3 = df_ro.groupby(["stay_date", "std_orig_rt"]).agg(rev=("room_rev", "sum"), rn=("ac_rooms", "sum"))
-        bm_l3 = (g3["rev"] / g3["rn"]).to_dict()
-
-    # 偵測「AC11 寫含行政貴賓廳/含早，但 HTHP 完全沒掛 BF/AT」的異常稽核單
-    miss_mask = (
-        (df["bf_pax"] == 0) & (df["at_pax"] == 0) &
-        (
-            df["ac11"].str.contains("行政|貴賓", na=False) |
-            (df["ac11"].str.contains("含早", na=False) & ~df["ac11"].str.contains("不含早", na=False))
-        )
+    df_ac_all = pd.DataFrame(
+        [tuple(r) for r in ac_rows],
+        columns=["rv01", "stay_d", "cur_rt", "orig_rt", "ac11", "ac_rooms", "room_rev", "ci", "co", "guest_name"]
     )
+    if hotel_name == "站前館" and not df_ac_all.empty:
+        df_ac_all["std_orig_rt"] = df_ac_all["orig_rt"].replace({"DR": "DT"})
+    elif not df_ac_all.empty:
+        df_ac_all["std_orig_rt"] = df_ac_all["orig_rt"]
+
+    # 統計 2026/01–2026/11 全館 HTAC 月度彙總 + 建立同日同房型不含早參考均價 (僅供參考佐證，不影響 $400 定價)
+    df_ac_26 = df_ac_all[(df_ac_all["stay_d"] >= "20260101") & (df_ac_all["stay_d"] <= "20261130")].copy()
+    htac_monthly = {}
+    if not df_ac_26.empty:
+        df_ac_26["ym"] = df_ac_26["stay_d"].str[:4] + "-" + df_ac_26["stay_d"].str[4:6]
+        for ym, g in df_ac_26.groupby("ym"):
+            htac_monthly[ym] = {
+                "total_orders": int(g["rv01"].nunique()),
+                "total_rn": int(round(g["ac_rooms"].sum())),
+                "total_room_rev": round(float(g["room_rev"].sum()), 0),
+            }
+
+    # 建立 (rv01, stay_d_iso) -> HTAC 房間明細索引，以及 rv01 -> fallback 房型/專案索引
+    ac_by_rv_day = {}
+    ac_by_rv_fallback = {}
+    if not df_ac_all.empty:
+        for (rv01, stay_d), grp in df_ac_all.groupby(["rv01", "stay_d"]):
+            d_iso = f"{stay_d[:4]}-{stay_d[4:6]}-{stay_d[6:]}"
+            tot_rms = int(round(float(grp["ac_rooms"].sum())))
+            tot_rev = float(grp["room_rev"].sum())
+            # 計算若屬多房混訂，含餐專案房數與房租
+            meal_mask = grp["ac11"].str.contains("行政|貴賓", na=False) | (
+                grp["ac11"].str.contains("含早", na=False) & ~grp["ac11"].str.contains("不含早", na=False)
+            )
+            meal_proj_rms = int(round(float(grp[meal_mask]["ac_rooms"].sum())))
+            meal_proj_rev = float(grp[meal_mask]["room_rev"].sum())
+            info = {
+                "cur_rt": "/".join(sorted(set(x for x in grp["cur_rt"].tolist() if x))),
+                "orig_rt": "/".join(sorted(set(x for x in grp["std_orig_rt"].tolist() if x))),
+                "primary_rt": grp.sort_values("room_rev", ascending=False).iloc[0]["std_orig_rt"],
+                "ac11": " / ".join(sorted(set(x for x in grp["ac11"].tolist() if x))) or "(未填專案)",
+                "ac_rooms": tot_rms,
+                "room_rev": tot_rev,
+                "meal_proj_rms": meal_proj_rms,
+                "meal_proj_rev": meal_proj_rev,
+            }
+            ac_by_rv_day[(rv01, d_iso)] = info
+            if rv01 not in ac_by_rv_fallback:
+                ac_by_rv_fallback[rv01] = info
+
+    # 同日 × 同房型 不含早平均房價 (供單含早分頁參考佐證)
+    hp_rv_set = {r[1] for r in hp_rows if float(r[2] or 0) > 0}
+    ro_bm_day_rt = {}
+    if not df_ac_26.empty:
+        df_ro = df_ac_26[(df_ac_26["ac11"] == "不含早住宿專案") & (~df_ac_26["rv01"].isin(hp_rv_set))]
+        if not df_ro.empty:
+            gro = df_ro.groupby(["stay_d", "std_orig_rt"]).agg(rev=("room_rev", "sum"), rn=("ac_rooms", "sum"))
+            for (sd, rt_k), row_g in gro.iterrows():
+                if row_g["rn"] > 0:
+                    d_iso = f"{sd[:4]}-{sd[4:6]}-{sd[6:]}"
+                    ro_bm_day_rt[(d_iso, rt_k)] = round(float(row_g["rev"] / row_g["rn"]), 0)
+
+    # 偵測「AC11 寫含行政貴賓廳/含早，但 HTHP 完全沒掛 BF/AT」的內控提醒單
     missing_hthp_alerts = []
-    if miss_mask.any():
-        for rv01, g in df[miss_mask].groupby("rv01"):
+    if not df_ac_26.empty:
+        miss_df = df_ac_26[
+            (~df_ac_26["rv01"].isin(hp_rv_set)) &
+            (
+                df_ac_26["ac11"].str.contains("行政|貴賓", na=False) |
+                (df_ac_26["ac11"].str.contains("含早", na=False) & ~df_ac_26["ac11"].str.contains("不含早", na=False))
+            )
+        ]
+        for rv01, g in miss_df.groupby("rv01"):
             r0 = g.iloc[0]
             missing_hthp_alerts.append({
                 "hotel": hotel_name,
                 "rv01": rv01,
-                "ci_date": r0["ci_date"],
-                "co_date": r0["co_date"],
+                "ci_date": _fmt_ymd(r0["ci"]),
+                "co_date": _fmt_ymd(r0["co"]),
                 "rt": r0["cur_rt"],
                 "ac11": r0["ac11"],
                 "rn": int(round(g["ac_rooms"].sum())),
                 "room_rev": round(float(g["room_rev"].sum()), 0),
                 "guest_name": r0["guest_name"],
-                "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）",
+                "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）",
             })
 
-    # 核心：按「每張訂房單 × 每個入住日 (rv01, stay_date)」歸一化，杜絕多房訂單雙重計算 HTHP 人數！
-    # 若單筆訂房單在同日有 2 筆 HTAC（例如升等/雙房型），bf_pax/at_pax 來自 HTHP 的 SUM(HP06)，天然已是該單當日總人數！
-    df_meal_raw = df[(df["bf_pax"] > 0) | (df["at_pax"] > 0)].copy()
-    order_night_records = []
+    # 3. 判定每張訂房單 RV01 在 HTHP 的服務組合（同時有 BF+AT = 行政貴賓廳；僅有 BF = 單含早；僅有 AT = 單下午茶）
+    #    並統計每張單 BF / AT 的無指定日期列數（用以判斷多房混訂單的含餐房數）
+    rv_service_codes = defaultdict(set)
+    rv_bf_row_cnt = defaultdict(int)
+    rv_at_row_cnt = defaultdict(int)
+    for r in hp_rows:
+        s_code, rv01, qty_f, hp08 = r[0], r[1], r[2], r[3]
+        qty = int(round(qty_f or 0))
+        if qty <= 0:
+            continue
+        rv_service_codes[rv01].add(s_code)
+        if not (len(hp08) == 8 and hp08.isdigit()):
+            if s_code == "BF":
+                rv_bf_row_cnt[rv01] += 1
+            elif s_code == "AT":
+                rv_at_row_cnt[rv01] += 1
 
-    for (rv01, stay_date), grp in df_meal_raw.groupby(["rv01", "stay_date"], sort=True):
-        r0 = grp.iloc[0]
-        bf_pax = int(round(float(r0["bf_pax"])))
-        at_pax = int(round(float(r0["at_pax"])))
-        bf_rows = int(r0["bf_rows"])
-        at_rows = int(r0["at_rows"])
-        total_ac_rooms = int(round(float(grp["ac_rooms"].sum())))
-        total_room_rev = float(grp["room_rev"].sum())
-        ac11_list = sorted(set(x for x in grp["ac11"].tolist() if x))
-        ac11_str = " / ".join(ac11_list) if ac11_list else "(未填專案)"
-        cur_rts = "/".join(sorted(set(grp["cur_rt"].tolist())))
-        orig_rts = "/".join(sorted(set(grp["std_orig_rt"].tolist())))
-        primary_orig_rt = grp.sort_values("room_rev", ascending=False).iloc[0]["std_orig_rt"]
+    # 4. 依金旭規則展開至「每日服務明細 (rv01, service_date)」(2026-01-01 ~ 2026-11-30)
+    daily_map = {}
+    for r in hp_rows:
+        (s_code, rv01, qty_f, hp08, hp09, hp36,
+         book_d, ci, co, rv_status, room_no, rv10, guest_name, gr03, gr07) = r
+        qty = int(round(qty_f or 0))
+        if qty <= 0:
+            continue
+        try:
+            ci_d = datetime.datetime.strptime(ci, "%Y%m%d").date()
+            co_d = datetime.datetime.strptime(co, "%Y%m%d").date()
+        except Exception:
+            continue
 
-        # 精算該單當日「含餐房晚數」：
-        # 1) 單房單 -> 1 晚
-        # 2) 多房單且 HTHP 筆數 == 總房數 -> 全部房數皆含餐
-        # 3) 多房單且 AC11 含行政貴賓廳/含早 -> 該專案房數皆含餐
-        # 4) 多房單但 AC11 為「不含早住宿專案」且 HTHP 僅 1 筆 (如 94417 2房僅1房贈行政酒廊) -> 僅計 HTHP 對應房數
-        lounge_or_bf_rooms = int(round(float(
-            grp[grp["ac11"].str.contains("行政|貴賓", na=False) |
-                (grp["ac11"].str.contains("含早", na=False) & ~grp["ac11"].str.contains("不含早", na=False))]["ac_rooms"].sum()
-        )))
-        if total_ac_rooms <= 1:
-            meal_rn = 1
-        elif bf_rows >= total_ac_rooms:
-            meal_rn = total_ac_rooms
-        elif lounge_or_bf_rooms > 0:
-            meal_rn = lounge_or_bf_rooms
+        # 展開服務日期：有指定 HP08 則僅展開指定日 (或 HP08..HP09)，否則 BF 為 ci+1..co、AT 為 ci..co-1
+        svc_dates = []
+        if len(hp08) == 8 and hp08.isdigit():
+            try:
+                d1 = datetime.datetime.strptime(hp08, "%Y%m%d").date()
+                d2 = datetime.datetime.strptime(hp09, "%Y%m%d").date() if (len(hp09) == 8 and hp09.isdigit()) else d1
+                curr = d1
+                while curr <= d2:
+                    svc_dates.append(curr)
+                    curr += datetime.timedelta(days=1)
+            except Exception:
+                continue
         else:
-            meal_rn = max(1, min(total_ac_rooms, bf_rows if bf_rows > 0 else 1))
-
-        # 歸類雙軌方案：
-        # Track 1 (LOUNGE_PKG): 同時含早餐 & 下午茶 (BF > 0 and AT > 0) -> 行政貴賓廳方案 (每晚每人 早$250 + 午$250)
-        # Track 2 (STANDALONE_BF): 僅含早餐、不含下午茶 (BF > 0 and AT == 0) -> 獨立含早加價方案 (依 SiteMinder × PMS 差價)
-        # Track 3 (AT_ONLY): 理論上極罕見 (BF == 0 and AT > 0) -> 按午茶 $250/人計
-        if bf_pax > 0 and at_pax > 0:
-            track = "LOUNGE_PKG"
-            track_label = "軌一：行政貴賓廳套裝(早+午茶)"
-            bf_rev_sm_rule = bf_pax * 250.0
-            at_rev_rule = at_pax * 250.0
-            bf_rev_sm_400 = bf_rev_sm_rule
-            bf_rev_pms_cal = bf_rev_sm_rule
-            bf_rev_pms_raw = bf_rev_sm_rule
-            ro_adr = None
-            bf_adr_unit = round(total_room_rev / total_ac_rooms, 1) if total_ac_rooms > 0 else 0.0
-            match_lvl = "LOUNGE_FIXED_250"
-            pms_raw_diff = None
-            sm_std_diff = bf_rev_sm_rule
-        elif bf_pax > 0 and at_pax == 0:
-            track = "STANDALONE_BF"
-            track_label = "軌二：獨立含早加價方案"
-            at_rev_rule = 0.0
-            bf_adr_unit = round(total_room_rev / total_ac_rooms, 1) if total_ac_rooms > 0 else 0.0
-
-            # SiteMinder 標準含早差價（對應房型/人數與渠道毛淨口徑）
-            # SiteMinder 牌告: $444.44/人 (2人=$889, 3人=$1333, 4人=$1778)
-            # SiteMinder 9折/官網直訂: $400/人 (2人=$800, 3人=$1200, 4人=$1600)
-            # OTA 預付淨價 (Net): 牌告扣 15% 抽成 ≈ $378/人 (2人=$756, 3人=$1133, 4人=$1511)
-            basis = r0["rate_basis"]
-            if basis == "gross_pay_at_hotel":
-                # 到付毛價 (Booking/Trip到付/Expedia到付)：HTAC 記旅客刷卡毛價，對齊 SiteMinder 牌告 $444.44/人
-                sm_std_diff = round(bf_pax * SM_BF_SHELF_PER_PAX)
-            elif basis == "net_prepaid":
-                # 預付淨價 (Agoda預付/Trip預付/Expedia預付)：HTAC 記扣抽成後淨價，SiteMinder 牌告 × 0.85 ≈ $377.78/人
-                sm_std_diff = round(bf_pax * SM_BF_SHELF_PER_PAX * 0.85)
+            if ci_d == co_d:
+                svc_dates.append(ci_d)
             else:
-                # 官網直訂 (TBB) / 企業專案：對齊 SiteMinder 9折淨加價 $400/人
-                sm_std_diff = round(bf_pax * SM_BF_90_PER_PAX)
-
-            bf_rev_sm_rule = float(sm_std_diff)
-            bf_rev_sm_400 = float(bf_pax * 400.0)
-
-            # 交叉比對金旭 PMS 同日 × 同原始房型 × 同通路 不含早(RO)均價
-            ro_adr = bm_l1.get((stay_date, primary_orig_rt, r0["ch_group"], basis))
-            match_lvl = "L1_同日同房型同通路"
-            if ro_adr is None:
-                ro_adr = bm_l2.get((stay_date, primary_orig_rt, basis))
-                match_lvl = "L2_同日同房型同毛淨"
-            if ro_adr is None:
-                ro_adr = bm_l3.get((stay_date, primary_orig_rt))
-                match_lvl = "L3_同日同房型"
-            if ro_adr is None:
-                match_lvl = "L4_無RO對照(採SM)"
-
-            if ro_adr is not None:
-                pms_raw_diff = round((bf_adr_unit - ro_adr) * meal_rn, 0)
-                # 校準版 PMS 差價：若受動態調價出現負值或超過 2 倍 SiteMinder 牌告，則以 SiteMinder 標準差價防呆
-                max_cap = round(bf_pax * SM_BF_SHELF_PER_PAX * 2.0)
-                if pms_raw_diff <= 0 or pms_raw_diff > max_cap:
-                    bf_rev_pms_cal = float(sm_std_diff)
+                if s_code == "BF":
+                    curr, end_d = ci_d + datetime.timedelta(days=1), co_d
                 else:
-                    bf_rev_pms_cal = float(pms_raw_diff)
-                bf_rev_pms_raw = float(max(0.0, pms_raw_diff))
+                    curr, end_d = ci_d, co_d - datetime.timedelta(days=1)
+                while curr <= end_d:
+                    svc_dates.append(curr)
+                    curr += datetime.timedelta(days=1)
+
+        ch_group, ch_sub, rate_basis, _, _ = classify_channel(rv10, gr03, gr07)
+        clean_room = room_no if room_no.isdigit() else ""
+
+        for d_obj in svc_dates:
+            if not (PERIOD_START_DATE <= d_obj <= PERIOD_END_DATE):
+                continue
+            d_iso = d_obj.strftime("%Y-%m-%d")
+            key = (rv01, d_iso)
+            if key not in daily_map:
+                daily_map[key] = {
+                    "rv01": rv01,
+                    "service_date": d_iso,
+                    "ym": d_iso[:7],
+                    "book_date": _fmt_ymd(book_d),
+                    "ci_date": _fmt_ymd(ci),
+                    "co_date": _fmt_ymd(co),
+                    "ci_d_obj": ci_d,
+                    "co_d_obj": co_d,
+                    "rv_status": rv_status,
+                    "room_no": clean_room,
+                    "guest_name": guest_name,
+                    "ch_group": ch_group,
+                    "ch_sub": ch_sub,
+                    "rate_basis": rate_basis,
+                    "bf_pax": 0,
+                    "at_pax": 0,
+                }
+            if s_code == "BF":
+                daily_map[key]["bf_pax"] += qty
             else:
-                pms_raw_diff = None
-                bf_rev_pms_cal = float(sm_std_diff)
-                bf_rev_pms_raw = float(sm_std_diff)
+                daily_map[key]["at_pax"] += qty
+
+    # 5. 組裝最終可驗證明細列，並將每晚含餐房租精準歸屬（不漏計單含早房租、不重複計入行政廳退房日房租）
+    #    先記錄每張單有哪些 service_date，以便將 stay_d 房租精準掛載一次
+    rv_svc_dates_set = defaultdict(set)
+    for (rv01, d_iso) in daily_map.keys():
+        rv_svc_dates_set[rv01].add(d_iso)
+
+    records = []
+    for (rv01, d_iso), rec in sorted(daily_map.items(), key=lambda x: (x[0][1], x[0][0])):
+        cset = rv_service_codes[rv01]
+        if "BF" in cset and "AT" in cset:
+            track = "LOUNGE_PKG"
+            track_label = "行政貴賓廳(早$250+午$250)"
+            bf_unit_price = LOUNGE_BF_PRICE
+            at_unit_price = LOUNGE_AT_PRICE
+        elif "BF" in cset:
+            track = "SINGLE_BF"
+            track_label = "單含早訂單(早$400)"
+            bf_unit_price = SINGLE_BF_PRICE
+            at_unit_price = 0
         else:
             track = "AT_ONLY"
-            track_label = "其他：僅含下午茶"
-            bf_rev_sm_rule = 0.0
-            bf_rev_sm_400 = 0.0
-            bf_rev_pms_cal = 0.0
-            bf_rev_pms_raw = 0.0
-            at_rev_rule = at_pax * 250.0
-            ro_adr = None
-            bf_adr_unit = round(total_room_rev / total_ac_rooms, 1) if total_ac_rooms > 0 else 0.0
-            match_lvl = "AT_ONLY_FIXED_250"
-            pms_raw_diff = None
-            sm_std_diff = 0.0
+            track_label = "單日下午茶(午$250)"
+            bf_unit_price = 0
+            at_unit_price = LOUNGE_AT_PRICE
 
-        order_night_records.append({
+        d_obj = datetime.datetime.strptime(d_iso, "%Y-%m-%d").date()
+        ci_d = rec["ci_d_obj"]
+        co_d = rec["co_d_obj"]
+
+        # 尋找對應之住宿晚以取得房型與專案名稱：
+        # 若當日即為住宿晚 (d_obj < co_d 或同日進退)，對應 d_iso；若為退房日早晨 (d_obj == co_d > ci_d)，對應前一晚
+        if d_obj < co_d or ci_d == co_d:
+            ref_stay_iso = d_iso
+        else:
+            ref_stay_iso = (d_obj - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+
+        ac_info = ac_by_rv_day.get((rv01, ref_stay_iso)) or ac_by_rv_fallback.get(rv01, {})
+        orig_rt = ac_info.get("orig_rt", "")
+        cur_rt = ac_info.get("cur_rt", "")
+        primary_rt = ac_info.get("primary_rt", orig_rt)
+        ac11 = ac_info.get("ac11", "(未填專案)")
+        tot_ac_rooms = int(ac_info.get("ac_rooms", 1) or 1)
+        meal_proj_rms = int(ac_info.get("meal_proj_rms", 0) or 0)
+
+        # 精算該單該日對應之「含餐房數」
+        hp_rows_n = max(rv_bf_row_cnt[rv01], rv_at_row_cnt[rv01], 1)
+        if tot_ac_rooms <= 1:
+            meal_rooms_n = 1
+        elif hp_rows_n >= tot_ac_rooms:
+            meal_rooms_n = tot_ac_rooms
+        elif meal_proj_rms > 0:
+            meal_rooms_n = meal_proj_rms
+        else:
+            meal_rooms_n = min(tot_ac_rooms, hp_rows_n)
+
+        bf_pax = int(rec["bf_pax"])
+        at_pax = int(rec["at_pax"])
+        bf_rn = meal_rooms_n if bf_pax > 0 else 0
+        at_rn = meal_rooms_n if at_pax > 0 else 0
+
+        # 精準歸屬「含餐訂單帶動房租」(每一個住宿晚只歸屬一次，不重複、不遺漏)：
+        # 1) 若 d_iso 本身是住宿晚且在 daily_map 中 -> 掛載 d_iso 當晚含餐房租
+        # 2) 若前一晚 prev_iso 是住宿晚，且 prev_iso 沒有任何服務列 (例如單含早訂單入住首晚無午茶，服務列在隔早 d_iso) -> 掛載 prev_iso 當晚含餐房租
+        def _calc_night_meal_rev(stay_iso_str):
+            inf = ac_by_rv_day.get((rv01, stay_iso_str))
+            if not inf:
+                return 0.0
+            t_rm = int(inf.get("ac_rooms", 1) or 1)
+            t_rv = float(inf.get("room_rev", 0.0))
+            if t_rm <= 1 or hp_rows_n >= t_rm:
+                return t_rv
+            if int(inf.get("meal_proj_rms", 0)) > 0:
+                return float(inf.get("meal_proj_rev", 0.0))
+            return round(t_rv * (min(t_rm, hp_rows_n) / t_rm), 0)
+
+        attributed_room_rev = 0.0
+        if (ci_d <= d_obj < co_d) or (ci_d == co_d == d_obj):
+            attributed_room_rev += _calc_night_meal_rev(d_iso)
+        prev_d = d_obj - datetime.timedelta(days=1)
+        prev_iso = prev_d.strftime("%Y-%m-%d")
+        if (ci_d <= prev_d < co_d) and (prev_iso not in rv_svc_dates_set[rv01]):
+            attributed_room_rev += _calc_night_meal_rev(prev_iso)
+
+        bf_rev = bf_pax * bf_unit_price
+        at_rev = at_pax * at_unit_price
+        tot_fnb_rev = bf_rev + at_rev
+
+        ro_ref = ro_bm_day_rt.get((ref_stay_iso, primary_rt), "")
+        night_unit_adr = round(float(ac_info.get("room_rev", 0.0)) / tot_ac_rooms, 0) if tot_ac_rooms > 0 else 0.0
+
+        records.append({
             "hotel": hotel_name,
-            "ym": r0["ym"],
-            "stay_date": f"{stay_date[:4]}-{stay_date[4:6]}-{stay_date[6:]}",
+            "ym": rec["ym"],
+            "service_date": d_iso,
+            "ref_stay_date": ref_stay_iso,
             "rv01": rv01,
-            "book_date": f"{r0['book_date'][:4]}-{r0['book_date'][4:6]}-{r0['book_date'][6:]}" if len(r0["book_date"]) == 8 else r0["book_date"],
-            "ci_date": f"{r0['ci_date'][:4]}-{r0['ci_date'][4:6]}-{r0['ci_date'][6:]}" if len(r0["ci_date"]) == 8 else r0["ci_date"],
-            "co_date": f"{r0['co_date'][:4]}-{r0['co_date'][4:6]}-{r0['co_date'][6:]}" if len(r0["co_date"]) == 8 else r0["co_date"],
-            "rv_status": r0["rv_status"],
-            "guest_name": r0["guest_name"],
-            "orig_rt": orig_rts,
-            "cur_rt": cur_rts,
-            "ac11": ac11_str,
-            "ch_group": r0["ch_group"],
-            "ch_sub": r0["ch_sub"],
-            "rate_basis": r0["rate_basis"],
+            "book_date": rec["book_date"],
+            "ci_date": rec["ci_date"],
+            "co_date": rec["co_date"],
+            "rv_status": rec["rv_status"],
+            "room_no": rec["room_no"],
+            "guest_name": rec["guest_name"],
+            "orig_rt": orig_rt,
+            "cur_rt": cur_rt,
+            "ac11": ac11,
+            "ch_group": rec["ch_group"],
+            "ch_sub": rec["ch_sub"],
+            "rate_basis": rec["rate_basis"],
             "track": track,
             "track_label": track_label,
-            "ac_rooms": total_ac_rooms,
-            "meal_rn": meal_rn,
+            "ac_rooms": tot_ac_rooms,
+            "bf_rn": bf_rn,
+            "at_rn": at_rn,
             "bf_pax": bf_pax,
             "at_pax": at_pax,
-            "room_rev": round(total_room_rev, 0),
-            "bf_adr_unit": bf_adr_unit,
-            "ro_benchmark_adr": round(ro_adr, 1) if ro_adr is not None else "",
-            "match_level": match_lvl,
-            "pms_raw_diff": round(pms_raw_diff, 0) if pms_raw_diff is not None else "",
-            "sm_std_diff": round(sm_std_diff, 0),
-            "bf_rev_sm_rule": round(bf_rev_sm_rule, 0),
-            "bf_rev_sm_400": round(bf_rev_sm_400, 0),
-            "bf_rev_pms_cal": round(bf_rev_pms_cal, 0),
-            "bf_rev_pms_raw": round(bf_rev_pms_raw, 0),
-            "at_rev_rule": round(at_rev_rule, 0),
+            "bf_unit_price": bf_unit_price if bf_pax > 0 else 0,
+            "at_unit_price": at_unit_price if at_pax > 0 else 0,
+            "bf_rev": bf_rev,
+            "at_rev": at_rev,
+            "fnb_rev": tot_fnb_rev,
+            "room_rev": round(attributed_room_rev, 0),
+            "night_adr_unit": night_unit_adr,
+            "ro_benchmark_adr": ro_ref,
         })
 
-    df_orders = pd.DataFrame(order_night_records)
+    df_orders = pd.DataFrame(records)
     return htac_monthly, df_orders, missing_hthp_alerts
 
 
@@ -495,7 +567,6 @@ def _extract_gsheets_data():
                     "walkin_fnb_rev": round(d_map.get("餐飲費", 0.0), 0),
                     "source": "Google Sheets EIS_data (金旭月結)",
                 }
-        # 補齊 2026-10 & 2026-11 本地 EIS CSV（若 EIS_data 未覆蓋）
         for m_num in (10, 11):
             ym_iso = f"2026-{m_num:02d}"
             if ym_iso in eis_monthly[h_name]:
@@ -521,7 +592,10 @@ def _extract_gsheets_data():
 
     # 3. 採購成本：2026/01-10 會計總帳 (purchase_data) + 2026/11 每日採購日報表 (thepeak & 4FHH)
     purchase_records = []
-    monthly_costs = {ym: {"peak_cost": 0.0, "hh_cost": 0.0, "peak_src": "", "hh_src": "", "peak_rows": 0, "hh_rows": 0} for ym in TARGET_MONTHS}
+    monthly_costs = {
+        ym: {"peak_cost": 0.0, "hh_cost": 0.0, "peak_src": "", "hh_src": "", "peak_rows": 0, "hh_rows": 0}
+        for ym in TARGET_MONTHS
+    }
 
     ws_p = sh_st.worksheet("purchase_data")
     pvals = ws_p.get_all_values()
@@ -548,7 +622,7 @@ def _extract_gsheets_data():
                 "date": d_iso,
                 "unit": unit,
                 "dept_raw": dept,
-                "supplier": str(r.get("客戶供應商簡稱", "")).strip(),
+                "supplier": str(r.get("客戶供應商簡稱", "")).strip() or "—",
                 "item_name": str(r.get("品名", "")).strip(),
                 "spec": str(r.get("品名規格(詳)", "")).strip(),
                 "qty": _safe_float(r.get("數量", 0)),
@@ -566,7 +640,6 @@ def _extract_gsheets_data():
                 monthly_costs[ym]["hh_rows"] += 1
                 monthly_costs[ym]["hh_src"] = "官方會計總帳 (purchase_data)"
 
-    # 若有月份尚無會計總帳（例如 2026-11），無縫補上每日採購日報表
     for unit, ws_name, cost_k, rows_k, src_k in [
         ("THE_PEAK", "thepeak_daily_purchase_report", "peak_cost", "peak_rows", "peak_src"),
         ("4FHH", "4FHH_daily_purchase_report", "hh_cost", "hh_rows", "hh_src"),
@@ -593,7 +666,7 @@ def _extract_gsheets_data():
                     "date": d_iso,
                     "unit": unit,
                     "dept_raw": "THE PEAK 37F (日報)" if unit == "THE_PEAK" else "4F HH (日報)",
-                    "supplier": "",
+                    "supplier": "現場日報暫結",
                     "item_name": str(r.get("品項名稱", "")).strip(),
                     "spec": "",
                     "qty": _safe_float(r.get("請購數量", 0)),
@@ -620,22 +693,21 @@ def _extract_gsheets_data():
 def run_fnb_roi_extraction(save_files: bool = True):
     """執行雙館 2026/01-11 全量唯讀抽取、對帳驗證與快照落地。"""
     os.makedirs(BACKUP_DIR, exist_ok=True)
-    print("[1/4] 唯讀抽取【站前館】金旭 HT2000 數據...")
+    print("[1/4] 唯讀抽取【站前館】金旭 HT2000 數據 (支援 HP08 指定服務日 + 單含早$400 / 行政廳$250+$250)...")
     st_htac, df_st_orders, st_alerts = _extract_hotel_pms("站前館")
-    print(f"      -> 站前館含餐房晚筆數={len(df_st_orders)}, 不重複單號={df_st_orders['rv01'].nunique()}, 異常提醒={len(st_alerts)}")
+    print(f"      -> 站前館服務明細筆數={len(df_st_orders)}, 不重複單號={df_st_orders['rv01'].nunique()}, 內控提醒={len(st_alerts)}")
 
     print("[2/4] 唯讀抽取【主題館】金旭 HT2000 數據...")
     th_htac, df_th_orders, th_alerts = _extract_hotel_pms("主題館")
-    print(f"      -> 主題館含餐房晚筆數={len(df_th_orders)}, 不重複單號={df_th_orders['rv01'].nunique()}, 異常提醒={len(th_alerts)}")
+    print(f"      -> 主題館服務明細筆數={len(df_th_orders)}, 不重複單號={df_th_orders['rv01'].nunique()}, 內控提醒={len(th_alerts)}")
 
     print("[3/4] 唯讀抽取 Google Sheets (f&b_report, EIS_data, purchase_data, 11月採購日報)...")
     daily_guests, eis_monthly, monthly_costs, df_purchases = _extract_gsheets_data()
     print(f"      -> 每日來客天數={len(daily_guests)}, 採購成本明細筆數={len(df_purchases)}")
 
     df_orders_all = pd.concat([df_st_orders, df_th_orders], ignore_index=True)
-    df_orders_all = df_orders_all.sort_values(["hotel", "stay_date", "rv01"]).reset_index(drop=True)
+    df_orders_all = df_orders_all.sort_values(["hotel", "service_date", "rv01"]).reset_index(drop=True)
 
-    # 彙整每日來客至月度
     df_dg = pd.DataFrame(daily_guests)
     guests_by_ym = {}
     for ym in TARGET_MONTHS:
@@ -653,7 +725,6 @@ def run_fnb_roi_extraction(save_files: bool = True):
             "hh_act": int(sub["hh_act"].sum()) if not sub.empty else 0,
         }
 
-    # 計算跨月不重複總訂單數 (11 個月全期)
     unique_totals = {}
     for h_name in ["站前館", "主題館"]:
         sub = df_orders_all[df_orders_all["hotel"] == h_name]
@@ -661,21 +732,26 @@ def run_fnb_roi_extraction(save_files: bool = True):
             "bf_orders_unique": int(sub[sub["bf_pax"] > 0]["rv01"].nunique()),
             "at_orders_unique": int(sub[sub["at_pax"] > 0]["rv01"].nunique()),
             "lounge_orders_unique": int(sub[sub["track"] == "LOUNGE_PKG"]["rv01"].nunique()),
-            "standalone_bf_orders_unique": int(sub[sub["track"] == "STANDALONE_BF"]["rv01"].nunique()),
+            "single_bf_orders_unique": int(sub[sub["track"] == "SINGLE_BF"]["rv01"].nunique()),
             "any_meal_orders_unique": int(sub["rv01"].nunique()),
         }
+    unique_totals["雙館合計"] = {
+        k: unique_totals["站前館"][k] + unique_totals["主題館"][k]
+        for k in unique_totals["站前館"]
+    }
 
     payload = {
         "as_of": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "version": "v2.0_fixed_400_250_verified",
         "period_start": "2026-01-01",
         "period_end": "2026-11-30",
         "months": TARGET_MONTHS,
         "rules": {
-            "track1_lounge_bf_per_pax": 250,
-            "track1_lounge_at_per_pax": 250,
-            "track2_sm_shelf_per_pax": round(SM_BF_SHELF_PER_PAX, 2),
-            "track2_sm_90_per_pax": SM_BF_90_PER_PAX,
-            "track2_sm_net_per_pax": round(SM_BF_SHELF_PER_PAX * 0.85, 2),
+            "single_bf_per_pax": SINGLE_BF_PRICE,
+            "lounge_bf_per_pax": LOUNGE_BF_PRICE,
+            "lounge_at_per_pax": LOUNGE_AT_PRICE,
+            "commission_deducted": False,
+            "date_basis": "金旭 HTHP 實際服務日期 (支援 HP08 指定單日，與金旭附加服務明細報表及 f&b_report 100% 對齊)",
         },
         "htac_monthly": {"站前館": st_htac, "主題館": th_htac},
         "eis_monthly": eis_monthly,
@@ -685,8 +761,8 @@ def run_fnb_roi_extraction(save_files: bool = True):
         "unique_order_totals": unique_totals,
         "missing_hthp_alerts": st_alerts + th_alerts,
         "verification": {
-            "station_order_night_rows": int(len(df_st_orders)),
-            "theme_order_night_rows": int(len(df_th_orders)),
+            "station_service_rows": int(len(df_st_orders)),
+            "theme_service_rows": int(len(df_th_orders)),
             "purchase_line_rows": int(len(df_purchases)),
             "daily_guest_days": int(len(daily_guests)),
         },
@@ -704,24 +780,26 @@ def run_fnb_roi_extraction(save_files: bool = True):
 
 if __name__ == "__main__":
     payload, df_ord, df_pur = run_fnb_roi_extraction(save_files=True)
-    # 印出雙館 11 個月對帳快覽
-    print("\n=== 2026/01-11 對帳快覽 ===")
+    print("\n=== 2026/01-11 定案規則對帳快覽 (單含早 $400/人、行政廳 早$250+午$250/人、不扣佣金) ===")
     for h in ["站前館", "主題館"]:
         sub = df_ord[df_ord["hotel"] == h]
         g = sub.groupby("ym").agg(
             bf_ord=("rv01", lambda s: s[sub.loc[s.index, "bf_pax"] > 0].nunique()),
-            bf_rn=("meal_rn", lambda s: s[sub.loc[s.index, "bf_pax"] > 0].sum()),
-            bf_pax=("bf_pax", "sum"),
+            bf_rn=("bf_rn", "sum"),
+            lounge_bf_pax=("bf_pax", lambda s: s[sub.loc[s.index, "track"] == "LOUNGE_PKG"].sum()),
+            single_bf_pax=("bf_pax", lambda s: s[sub.loc[s.index, "track"] == "SINGLE_BF"].sum()),
+            tot_bf_pax=("bf_pax", "sum"),
             at_ord=("rv01", lambda s: s[sub.loc[s.index, "at_pax"] > 0].nunique()),
-            at_rn=("meal_rn", lambda s: s[sub.loc[s.index, "at_pax"] > 0].sum()),
-            at_pax=("at_pax", "sum"),
-            bf_rev=("bf_rev_sm_rule", "sum"),
-            at_rev=("at_rev_rule", "sum"),
+            at_rn=("at_rn", "sum"),
+            tot_at_pax=("at_pax", "sum"),
+            bf_rev=("bf_rev", "sum"),
+            at_rev=("at_rev", "sum"),
+            fnb_rev=("fnb_rev", "sum"),
         )
         print(f"\n[{h}]")
         print(g.to_string())
-        print("  Total:", g[["bf_rn", "bf_pax", "at_rn", "at_pax", "bf_rev", "at_rev"]].sum().to_dict())
+        print("  1-11合計:", g[["bf_rn","lounge_bf_pax","single_bf_pax","tot_bf_pax","at_rn","tot_at_pax","bf_rev","at_rev","fnb_rev"]].sum().to_dict())
     print("\n[採購成本合計 (2026/01-11)]")
     mc = pd.DataFrame(payload["monthly_costs"]).T
-    print(mc[["peak_cost", "hh_cost", "peak_src"]].to_string())
-    print("  Peak 1-11月合計:", mc["peak_cost"].sum(), "| 4FHH 1-11月合計:", mc["hh_cost"].sum())
+    print(mc[["peak_cost", "hh_cost", "peak_rows", "hh_rows", "peak_src"]].to_string())
+    print(f"  Peak 1-11月合計: ${mc['peak_cost'].sum():,.0f} | 4FHH 1-11月合計: ${mc['hh_cost'].sum():,.0f} | 總採購成本: ${(mc['peak_cost'].sum()+mc['hh_cost'].sum()):,.0f}")

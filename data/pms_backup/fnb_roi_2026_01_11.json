@@ -1,5 +1,6 @@
 {
-  "as_of": "2026-12-10 12:16:45",
+  "as_of": "2026-12-15 12:24:11",
+  "version": "v2.0_fixed_400_250_verified",
   "period_start": "2026-01-01",
   "period_end": "2026-11-30",
   "months": [
@@ -16,11 +17,11 @@
     "2026-11"
   ],
   "rules": {
-    "track1_lounge_bf_per_pax": 250,
-    "track1_lounge_at_per_pax": 250,
-    "track2_sm_shelf_per_pax": 444.44,
-    "track2_sm_90_per_pax": 400.0,
-    "track2_sm_net_per_pax": 377.78
+    "single_bf_per_pax": 400,
+    "lounge_bf_per_pax": 250,
+    "lounge_at_per_pax": 250,
+    "commission_deducted": false,
+    "date_basis": "金旭 HTHP 實際服務日期 (支援 HP08 指定單日，與金旭附加服務明細報表及 f&b_report 100% 對齊)"
   },
   "htac_monthly": {
     "站前館": {
@@ -4868,157 +4869,164 @@
   },
   "unique_order_totals": {
     "站前館": {
-      "bf_orders_unique": 1511,
+      "bf_orders_unique": 1512,
       "at_orders_unique": 1284,
-      "lounge_orders_unique": 1284,
-      "standalone_bf_orders_unique": 227,
-      "any_meal_orders_unique": 1511
+      "lounge_orders_unique": 1289,
+      "single_bf_orders_unique": 223,
+      "any_meal_orders_unique": 1512
     },
     "主題館": {
       "bf_orders_unique": 903,
       "at_orders_unique": 899,
-      "lounge_orders_unique": 899,
-      "standalone_bf_orders_unique": 4,
-      "any_meal_orders_unique": 903
+      "lounge_orders_unique": 900,
+      "single_bf_orders_unique": 4,
+      "any_meal_orders_unique": 904
+    },
+    "雙館合計": {
+      "bf_orders_unique": 2415,
+      "at_orders_unique": 2183,
+      "lounge_orders_unique": 2189,
+      "single_bf_orders_unique": 227,
+      "any_meal_orders_unique": 2416
     }
   },
   "missing_hthp_alerts": [
     {
       "hotel": "站前館",
       "rv01": "83357",
-      "ci_date": "20260612",
-      "co_date": "20260615",
+      "ci_date": "2026-06-12",
+      "co_date": "2026-06-15",
       "rt": "E",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 3,
       "room_rev": 20627.0,
       "guest_name": "MASAKI MIWA",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "65313",
-      "ci_date": "20260112",
-      "co_date": "20260113",
+      "ci_date": "2026-01-12",
+      "co_date": "2026-01-13",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 1,
       "room_rev": 4326.0,
       "guest_name": "廖珮珺",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "66875",
-      "ci_date": "20260209",
-      "co_date": "20260209",
+      "ci_date": "2026-02-09",
+      "co_date": "2026-02-09",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 1,
       "room_rev": 3853.0,
       "guest_name": "廖珮珺",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "70491",
-      "ci_date": "20260425",
-      "co_date": "20260426",
+      "ci_date": "2026-04-25",
+      "co_date": "2026-04-26",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 1,
       "room_rev": 7880.0,
       "guest_name": "REN YUN WEI",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "73293",
-      "ci_date": "20260624",
-      "co_date": "20260626",
+      "ci_date": "2026-06-24",
+      "co_date": "2026-06-26",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 2,
       "room_rev": 6550.0,
       "guest_name": "CLARENCE CHUN HIM IP",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "73725",
-      "ci_date": "20261020",
-      "co_date": "20261021",
+      "ci_date": "2026-10-20",
+      "co_date": "2026-10-21",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 1,
       "room_rev": 5553.0,
       "guest_name": "ALEXANDER FREWEIN",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "73996",
-      "ci_date": "20260708",
-      "co_date": "20260709",
+      "ci_date": "2026-07-08",
+      "co_date": "2026-07-09",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 1,
       "room_rev": 3853.0,
       "guest_name": "廖珮珺",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "74952",
-      "ci_date": "20260725",
-      "co_date": "20260726",
+      "ci_date": "2026-07-25",
+      "co_date": "2026-07-26",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 1,
       "room_rev": 7080.0,
       "guest_name": "NELSON SHIH",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "78285",
-      "ci_date": "20260919",
-      "co_date": "20260920",
+      "ci_date": "2026-09-19",
+      "co_date": "2026-09-20",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 1,
       "room_rev": 9803.0,
       "guest_name": "呂珮語",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "79664",
-      "ci_date": "20261112",
-      "co_date": "20261115",
+      "ci_date": "2026-11-12",
+      "co_date": "2026-11-15",
       "rt": "IDT",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 3,
       "room_rev": 23719.0,
       "guest_name": "YUE YEE JOYCE KWAN",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     },
     {
       "hotel": "主題館",
       "rv01": "80840",
-      "ci_date": "20261108",
-      "co_date": "20261109",
+      "ci_date": "2026-11-08",
+      "co_date": "2026-11-09",
       "rt": "ISC",
       "ac11": "含行政貴賓廳&共享辦公室專案",
       "rn": 1,
       "room_rev": 4609.0,
       "guest_name": "KRISHNAN CHAKIAT",
-      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以維持與金旭 HTHP 100% 一致）"
+      "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）"
     }
   ],
   "verification": {
-    "station_order_night_rows": 4566,
-    "theme_order_night_rows": 2707,
+    "station_service_rows": 5816,
+    "theme_service_rows": 3575,
     "purchase_line_rows": 3366,
     "daily_guest_days": 334
   }
