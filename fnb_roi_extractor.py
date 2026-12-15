@@ -226,9 +226,13 @@ def _extract_hotel_pms(hotel_name: str):
             CAST(a.AC08 AS FLOAT) AS room_rev,
             LTRIM(RTRIM(ISNULL(v.RV03, ''))) AS ci,
             LTRIM(RTRIM(ISNULL(v.RV04, ''))) AS co,
-            LTRIM(RTRIM(ISNULL(v.RV11, ''))) AS guest_name
+            LTRIM(RTRIM(ISNULL(v.RV10, ''))) AS rv10,
+            LTRIM(RTRIM(ISNULL(v.RV11, ''))) AS guest_name,
+            LTRIM(RTRIM(ISNULL(g.GR03, ''))) AS gr03,
+            LTRIM(RTRIM(ISNULL(g.GR07, ''))) AS gr07
         FROM HTAC a
         JOIN HTRV v ON a.AC01 = v.RV01
+        LEFT JOIN HTGR g ON v.RV10 = g.GR01
         WHERE a.AC02 >= '20251220' AND a.AC02 <= '20261130'
           AND v.RV06 = 'ACTV' AND v.RV07 != 'CX' AND a.AC06 > 0
         ORDER BY a.AC02, a.AC01
@@ -263,26 +267,20 @@ def _extract_hotel_pms(hotel_name: str):
             joined = " ".join(tlist)
             is_comp = any(w in joined for w in ("招待", "贈早", "召待"))
             has_bf_kw = ("含早" in joined) and not is_comp
+            has_upg_no_bf = ("UPG" in joined.upper()) and not has_bf_kw
             is_mixed_dtp_ro = ("含早 DTP" in joined and "PD無餐點" in joined)
-            if is_comp:
-                if "轉介" in joined or "贈早" in joined:
-                    comp_reason = "轉介免費贈餐"
-                else:
-                    comp_reason = "館長/主管核准招待"
-            else:
-                comp_reason = ""
             rv_memo_flags[rv_m] = {
                 "is_comp": is_comp,
                 "has_bf_kw": has_bf_kw,
+                "has_upg_no_bf": has_upg_no_bf,
                 "is_mixed_dtp_ro": is_mixed_dtp_ro,
-                "comp_reason": comp_reason,
             }
 
     conn.close()
 
     df_ac_all = pd.DataFrame(
         [tuple(r) for r in ac_rows],
-        columns=["rv01", "stay_d", "cur_rt", "orig_rt", "ac11", "ac_rooms", "room_rev", "ci", "co", "guest_name"]
+        columns=["rv01", "stay_d", "cur_rt", "orig_rt", "ac11", "ac_rooms", "room_rev", "ci", "co", "rv10", "guest_name", "gr03", "gr07"]
     )
     if hotel_name == "站前館" and not df_ac_all.empty:
         df_ac_all["std_orig_rt"] = df_ac_all["orig_rt"].replace({"DR": "DT"})
@@ -385,6 +383,9 @@ def _extract_hotel_pms(hotel_name: str):
         ]
         for rv01, g in miss_df.groupby("rv01"):
             r0 = g.iloc[0]
+            chg_m, _, _, _, _ = classify_channel(r0["rv10"], r0["gr03"], r0["gr07"])
+            if chg_m == "小鹿/票券/國旅" or "國旅" in str(r0["ac11"]) or "小鹿" in str(r0["ac11"]):
+                continue
             missing_hthp_alerts.append({
                 "hotel": hotel_name,
                 "rv01": rv01,
@@ -398,14 +399,20 @@ def _extract_hotel_pms(hotel_name: str):
                 "note": "專案名稱標示含行政貴賓廳/含早，但金旭 HTHP 未掛載 BF/AT（未計入主表以確保 100% 符合金旭 HTHP 紀錄）",
             })
 
-    # 5. 統計每張訂房單 RV01 在 HTHP 的服務組合
+    # 5. 統計每張訂房單 RV01 在 HTHP 的服務組合（同步排除小鹿/票券/國旅）
     rv_service_codes = defaultdict(set)
     rv_bf_row_cnt = defaultdict(int)
     rv_at_row_cnt = defaultdict(int)
+    excluded_voucher_rvs = set()
     for r in hp_rows:
         s_code, rv01, qty_f, hp08 = r[0], r[1], r[2], r[3]
+        rv10_c, gr03_c, gr07_c = r[11], r[13], r[14]
         qty = int(round(qty_f or 0))
         if qty <= 0:
+            continue
+        chg_c, _, _, _, _ = classify_channel(rv10_c, gr03_c, gr07_c)
+        if chg_c == "小鹿/票券/國旅":
+            excluded_voucher_rvs.add(rv01)
             continue
         rv_service_codes[rv01].add(s_code)
         if not (len(hp08) == 8 and hp08.isdigit()):
@@ -452,6 +459,9 @@ def _extract_hotel_pms(hotel_name: str):
                     curr += datetime.timedelta(days=1)
 
         ch_group, ch_sub, rate_basis, _, _ = classify_channel(rv10, gr03, gr07)
+        # 鐵則 1：小鹿／票券／國旅無早餐販售價值，直接刪除（連同訂單數、房晚與人次數量一併刪除）
+        if ch_group == "小鹿/票券/國旅":
+            continue
         clean_room = room_no if room_no.isdigit() else fx_room_by_rv.get(rv01, "")
 
         for d_obj in svc_dates:
@@ -504,6 +514,9 @@ def _extract_hotel_pms(hotel_name: str):
                 except Exception:
                     ci_d, co_d = d_obj, d_obj
                 ch_group, ch_sub, rate_basis, _, _ = classify_channel(rv10, gr03, gr07)
+                # 若櫃台續住直客建單掛 FG 但現場實付 F9-22 餐飲費，歸為現場直客加購（無 HTHP 套餐人次，確保 EIS03 餐飲費 100% 吻合）
+                if ch_group == "小鹿/票券/國旅":
+                    ch_group, ch_sub, rate_basis = "現場/電話散客", "現場直客加購 (F9-22)", "direct"
                 clean_room = room_no if room_no.isdigit() else fx_room_by_rv.get(rv01, "")
             else:
                 book_d, ci, co = d_iso.replace("-", ""), d_iso.replace("-", ""), d_iso.replace("-", "")
@@ -533,8 +546,12 @@ def _extract_hotel_pms(hotel_name: str):
                 "f9_22_rev": f22_amt,
             }
 
-    # 8. 四軌精準歸戶判定函式 (依整張訂房單 RV01 判定，確保退房日早餐與全宿期一致、零誤判、零重複)
-    def _classify_rv_track(rv01: str):
+    # 8. 三軌精準歸戶判定函式（所有招待／免費升等贈餐一律判定為 COMP_EXCLUDED 並連同數量一併刪除！）
+    NON_LOUNGE_RO_RTS = {"SP", "S", "SD", "ISP", "IPT", "IPD", "IS", "ISD"}
+
+    def _classify_rv_track(rv01: str, order_rts: set, ch_sub_val: str = ""):
+        if ch_sub_val == "現場直客加購 (F9-22)":
+            return "WALKIN_F9_22", "現場加價購(F9-22實收)", 0, 0
         cset = rv_service_codes.get(rv01, set())
         ac_set = rv_ac11_set.get(rv01, set())
         mflags = rv_memo_flags.get(rv01, {})
@@ -544,53 +561,70 @@ def _extract_hotel_pms(hotel_name: str):
         has_single_bf_proj = (hotel_name == "站前館") and any(a == "含早住宿專案" for a in ac_set)
         is_comp_memo = bool(mflags.get("is_comp", False))
         has_bf_memo = bool(mflags.get("has_bf_kw", False))
+        has_upg_no_bf = bool(mflags.get("has_upg_no_bf", False))
         is_mixed_dtp_ro = bool(mflags.get("is_mixed_dtp_ro", False))
 
-        # (1) 站前館同單混訂特例 (如 95827：1間 DTP 官網單含早 + 1間 PD 不含早現場 F9-22 加購)
+        # (1) 站前館同單混訂特例 (95827：1間 DTP 官網單含早 + 1間 PD 不含早現場 F9-22 加購)
         if hotel_name == "站前館" and is_mixed_dtp_ro:
-            return "SINGLE_BF", "單含早訂單(早$400)", SINGLE_BF_PRICE, 0, ""
+            return "SINGLE_BF", "單含早訂單(早$400)", SINGLE_BF_PRICE, 0
 
         # (2) 明確為行政貴賓廳專案 (含主題館 71981 行政廳專案漏掛 AT 單；退房日僅有早餐亦歸此軌 $250)
         if has_lounge_proj:
-            return "LOUNGE_PKG", "行政貴賓廳(早$250+午$250)", LOUNGE_BF_PRICE, LOUNGE_AT_PRICE, ""
+            return "LOUNGE_PKG", "行政貴賓廳(早$250+午$250)", LOUNGE_BF_PRICE, LOUNGE_AT_PRICE
 
         # (3) 明確為站前館線上單含早專案 (7–9月 DF/F/DTP 單含早 + 10–11月全館單含早)
         if has_single_bf_proj:
-            return "SINGLE_BF", "單含早訂單(早$400)", SINGLE_BF_PRICE, 0, ""
+            return "SINGLE_BF", "單含早訂單(早$400)", SINGLE_BF_PRICE, 0
 
         # (4) 原訂不含早/未填專案，但金旭 HTFX (FX04='22') 有現場加價購實收者 -> 按 F9-22 當次實收認列，HTHP 單價設 $0 防重複！
         if f22_tot > 0:
-            return "WALKIN_F9_22", "現場加價購(F9-22實收)", 0, 0, "依金旭F9科目22餐飲費實收認列"
+            return "WALKIN_F9_22", "現場加價購(F9-22實收)", 0, 0
 
         # (5) 無 F9-22 收費，但 HTHP 同時有 BF+AT：
         if "BF" in cset and "AT" in cset:
-            if is_comp_memo:
-                reason = mflags.get("comp_reason") or "館長/主管核准招待"
-                return "COMP_FREE", "公關招待/免費贈餐($0)", 0, 0, reason
-            return "LOUNGE_PKG", "行政貴賓廳(早$250+午$250)", LOUNGE_BF_PRICE, LOUNGE_AT_PRICE, ""
+            # 備註明寫招待/贈早，或原訂純不含早非行政房型免費升等贈餐 -> 全部刪除（連數量一併刪除）
+            if is_comp_memo or has_upg_no_bf:
+                return "COMP_EXCLUDED", "", 0, 0
+            if ac_set == {"不含早住宿專案"} and not has_bf_memo and order_rts and order_rts.issubset(NON_LOUNGE_RO_RTS):
+                return "COMP_EXCLUDED", "", 0, 0
+            return "LOUNGE_PKG", "行政貴賓廳(早$250+午$250)", LOUNGE_BF_PRICE, LOUNGE_AT_PRICE
 
         # (6) 無 F9-22 收費，且 HTHP 僅有 BF (無 AT)：
         if "BF" in cset:
-            # 站前館若備註明確記載「僅含早/含早」(如 93347 Expedia 9月 F 房僅含早，AC11 誤植為不含早) -> 單含早 $400
             if hotel_name == "站前館" and has_bf_memo:
-                return "SINGLE_BF", "單含早訂單(早$400)", SINGLE_BF_PRICE, 0, ""
-            # 其餘無專案、無 F9-22 收費之人工單掛 BF (主題館 66624/72238 招待單、站前館 94515 招待單及 4 張不含早免費加掛單) -> 保留人次、營收 $0
-            reason = mflags.get("comp_reason") or "不含早免費升等/招待贈餐"
-            return "COMP_FREE", "公關招待/免費贈餐($0)", 0, 0, reason
+                return "SINGLE_BF", "單含早訂單(早$400)", SINGLE_BF_PRICE, 0
+            # 其餘無專案、無 F9-22 收費之招待或免費加掛早餐 -> 全部刪除（連數量一併刪除）
+            return "COMP_EXCLUDED", "", 0, 0
 
-        # (7) 其他極少數單掛 AT 或沖銷紀錄
         if "AT" in cset:
-            return "LOUNGE_PKG", "行政貴賓廳(早$250+午$250)", 0, LOUNGE_AT_PRICE, ""
-        return "WALKIN_F9_22", "現場加價購(F9-22實收)", 0, 0, "依金旭F9科目22餐飲費實收認列"
+            if is_comp_memo:
+                return "COMP_EXCLUDED", "", 0, 0
+            return "LOUNGE_PKG", "行政貴賓廳(早$250+午$250)", 0, LOUNGE_AT_PRICE
+        return "WALKIN_F9_22", "現場加價購(F9-22實收)", 0, 0
+
+    rv_all_rts = defaultdict(set)
+    for (rv_k, _), inf_k in ac_by_rv_day.items():
+        for rt_token in (inf_k.get("cur_rt") or "").split("/"):
+            if rt_token:
+                rv_all_rts[rv_k].add(rt_token)
+
+    # 先過濾掉所有 COMP_EXCLUDED 訂單（連同日期集合與明細列一併徹底刪除）
+    excluded_comp_rvs = set()
+    filtered_daily_items = []
+    for (rv01, d_iso), rec in sorted(daily_map.items(), key=lambda x: (x[0][1], x[0][0])):
+        tr_code, tr_lbl, bf_u, at_u = _classify_rv_track(rv01, rv_all_rts.get(rv01, set()), rec.get("ch_sub", ""))
+        if tr_code == "COMP_EXCLUDED":
+            excluded_comp_rvs.add(rv01)
+            continue
+        filtered_daily_items.append(((rv01, d_iso), rec, tr_code, tr_lbl, bf_u, at_u))
 
     rv_svc_dates_set = defaultdict(set)
-    for (rv01, d_iso) in daily_map.keys():
+    for (rv01, d_iso), *_ in filtered_daily_items:
         rv_svc_dates_set[rv01].add(d_iso)
 
-    comp_orders_summary = {}
     records = []
-    for (rv01, d_iso), rec in sorted(daily_map.items(), key=lambda x: (x[0][1], x[0][0])):
-        track, track_label, bf_unit_price, at_unit_price, audit_note = _classify_rv_track(rv01)
+    for (rv01, d_iso), rec, track, track_label, bf_unit_price, at_unit_price in filtered_daily_items:
+        audit_note = "依金旭F9科目22餐飲費實收認列" if track == "WALKIN_F9_22" else ""
 
         d_obj = datetime.datetime.strptime(d_iso, "%Y-%m-%d").date()
         ci_d = rec["ci_d_obj"]
@@ -649,23 +683,6 @@ def _extract_hotel_pms(hotel_name: str):
         at_rev = at_pax * at_unit_price
         tot_fnb_rev = bf_rev + at_rev + f9_22_rev
 
-        if track == "COMP_FREE":
-            entry = comp_orders_summary.setdefault(rv01, {
-                "hotel": hotel_name,
-                "rv01": rv01,
-                "ci_date": rec["ci_date"],
-                "co_date": rec["co_date"],
-                "rt": cur_rt or orig_rt,
-                "ac11": ac11,
-                "ch_group": rec["ch_group"],
-                "guest_name": rec["guest_name"],
-                "bf_pax": 0,
-                "at_pax": 0,
-                "reason": audit_note,
-            })
-            entry["bf_pax"] += bf_pax
-            entry["at_pax"] += at_pax
-
         ro_ref = ro_bm_day_rt.get((ref_stay_iso, primary_rt), "")
         night_unit_adr = round(float(ac_info.get("room_rev", 0.0)) / tot_ac_rooms, 0) if tot_ac_rooms > 0 else 0.0
 
@@ -707,7 +724,7 @@ def _extract_hotel_pms(hotel_name: str):
         })
 
     df_orders = pd.DataFrame(records)
-    return htac_monthly, df_orders, missing_hthp_alerts, list(comp_orders_summary.values())
+    return htac_monthly, df_orders, missing_hthp_alerts, sorted(excluded_comp_rvs), sorted(excluded_voucher_rvs)
 
 
 def _extract_gsheets_data():
@@ -924,15 +941,15 @@ def _extract_gsheets_data():
 
 
 def run_fnb_roi_extraction(save_files: bool = True):
-    """執行雙館 2026/01-11 全量唯讀抽取、四軌對帳驗證與快照落地。"""
+    """執行雙館 2026/01-11 全量唯讀抽取、三軌對帳驗證（剔除小鹿國旅與招待數量）與快照落地。"""
     os.makedirs(BACKUP_DIR, exist_ok=True)
-    print("[1/4] 唯讀抽取【站前館】金旭 HT2000 數據 (四軌分類：行政廳$250+$250 / 單含早$400 / F9-22現場加購實收 / 招待$0)...", flush=True)
-    st_htac, df_st_orders, st_alerts, st_comps = _extract_hotel_pms("站前館")
-    print(f"      -> 站前館明細列={len(df_st_orders)}, 不重複單號={df_st_orders['rv01'].nunique()}, F9-22=${df_st_orders['f9_22_rev'].sum():,.0f}, 招待單={len(st_comps)}", flush=True)
+    print("[1/4] 唯讀抽取【站前館】金旭 HT2000 數據 (三軌：行政廳$250+$250 / 單含早$400 / F9-22現場加購實收；剔除國旅小鹿與招待)...", flush=True)
+    st_htac, df_st_orders, st_alerts, st_comps, st_vouchers = _extract_hotel_pms("站前館")
+    print(f"      -> 站前館明細列={len(df_st_orders)}, 不重複單號={df_st_orders['rv01'].nunique()}, F9-22=${df_st_orders['f9_22_rev'].sum():,.0f} (已刪除小鹿/國旅={len(st_vouchers)}單, 招待={len(st_comps)}單)", flush=True)
 
     print("[2/4] 唯讀抽取【主題館】金旭 HT2000 數據...", flush=True)
-    th_htac, df_th_orders, th_alerts, th_comps = _extract_hotel_pms("主題館")
-    print(f"      -> 主題館明細列={len(df_th_orders)}, 不重複單號={df_th_orders['rv01'].nunique()}, F9-22=${df_th_orders['f9_22_rev'].sum():,.0f}, 招待單={len(th_comps)}", flush=True)
+    th_htac, df_th_orders, th_alerts, th_comps, th_vouchers = _extract_hotel_pms("主題館")
+    print(f"      -> 主題館明細列={len(df_th_orders)}, 不重複單號={df_th_orders['rv01'].nunique()}, F9-22=${df_th_orders['f9_22_rev'].sum():,.0f} (已刪除小鹿/國旅={len(th_vouchers)}單, 招待={len(th_comps)}單)", flush=True)
 
     print("[3/4] 唯讀抽取 Google Sheets (f&b_report, EIS_data, purchase_data, 11月採購日報)...", flush=True)
     daily_guests, eis_monthly, monthly_costs, df_purchases = _extract_gsheets_data()
@@ -967,7 +984,6 @@ def run_fnb_roi_extraction(save_files: bool = True):
             "lounge_orders_unique": int(sub[sub["track"] == "LOUNGE_PKG"]["rv01"].nunique()),
             "single_bf_orders_unique": int(sub[sub["track"] == "SINGLE_BF"]["rv01"].nunique()),
             "walkin_f9_22_orders_unique": int(sub[sub["f9_22_rev"] != 0]["rv01"].nunique()),
-            "comp_free_orders_unique": int(sub[sub["track"] == "COMP_FREE"]["rv01"].nunique()),
             "any_meal_orders_unique": int(sub["rv01"].nunique()),
         }
     unique_totals["雙館合計"] = {
@@ -977,7 +993,7 @@ def run_fnb_roi_extraction(save_files: bool = True):
 
     payload = {
         "as_of": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "version": "v3.0_4track_f9_22_comp0_verified",
+        "version": "v4.0_3track_no_voucher_no_comp_no_4fhh_roi",
         "period_start": "2026-01-01",
         "period_end": "2026-11-30",
         "months": TARGET_MONTHS,
@@ -985,8 +1001,9 @@ def run_fnb_roi_extraction(save_files: bool = True):
             "single_bf_per_pax": SINGLE_BF_PRICE,
             "lounge_bf_per_pax": LOUNGE_BF_PRICE,
             "lounge_at_per_pax": LOUNGE_AT_PRICE,
-            "walkin_f9_22_mode": "獨立列為月表第 3 項「現場加購餐飲營收 (F9-22)」，依金旭 HTFX 科目 22 實收認列，不拆入早/午茶、不重複計價 HTHP",
-            "comp_free_mode": "保留 HTHP 供餐人次對齊金旭報表，營收金額認列 NT$ 0",
+            "walkin_f9_22_mode": "獨立列為月表第 3 項「現場加購餐飲營收 (F9-22)」，依金旭 HTFX 科目 22 實收認列",
+            "excluded_vouchers_and_comps": "已全數刪除「小鹿／票券／國旅」與所有「公關招待／免費贈餐」之訂單筆數、房晚、人次數量與金額",
+            "hh_4f_mode": "4FHH 為無販售價值之免費客用服務，僅統計採購成本與單客成本，不計算毛利與投報率",
             "commission_deducted": False,
         },
         "htac_monthly": {"站前館": st_htac, "主題館": th_htac},
@@ -995,7 +1012,12 @@ def run_fnb_roi_extraction(save_files: bool = True):
         "daily_guests": daily_guests,
         "monthly_costs": monthly_costs,
         "unique_order_totals": unique_totals,
-        "comp_orders_summary": st_comps + th_comps,
+        "excluded_counts": {
+            "station_voucher_rvs": len(st_vouchers),
+            "theme_voucher_rvs": len(th_vouchers),
+            "station_comp_rvs": len(st_comps),
+            "theme_comp_rvs": len(th_comps),
+        },
         "missing_hthp_alerts": st_alerts + th_alerts,
         "verification": {
             "station_service_rows": int(len(df_st_orders)),
@@ -1012,7 +1034,7 @@ def run_fnb_roi_extraction(save_files: bool = True):
             json.dump(payload, f, ensure_ascii=False, indent=2)
         df_orders_all.to_csv(ORDERS_CSV_PATH, index=False, encoding="utf-8-sig")
         df_purchases.to_csv(PURCHASES_CSV_PATH, index=False, encoding="utf-8-sig")
-        print(f"[4/4] 已寫入 v3 定案版快照：\n  - {SUMMARY_JSON_PATH}\n  - {ORDERS_CSV_PATH}\n  - {PURCHASES_CSV_PATH}")
+        print(f"[4/4] 已寫入 v4 定案版快照：\n  - {SUMMARY_JSON_PATH}\n  - {ORDERS_CSV_PATH}\n  - {PURCHASES_CSV_PATH}")
 
     return payload, df_orders_all, df_purchases
 
@@ -1021,16 +1043,15 @@ if __name__ == "__main__":
     p, dfo, dfp = run_fnb_roi_extraction(save_files=True)
     for h in ["站前館", "主題館"]:
         s = dfo[dfo["hotel"] == h]
-        print(f"\n=== {h} 2026/01-11 v3 驗算總計 ===")
+        print(f"\n=== {h} 2026/01-11 v4 驗算總計（已刪除小鹿/國旅與所有招待數量）===")
         print(f"  不重複含早單號: {p['unique_order_totals'][h]['bf_orders_unique']:,} 筆 | 含早間夜: {int(s['bf_rn'].sum()):,} 晚")
         print(f"    - 行政廳早人次: {int(s[s['track']=='LOUNGE_PKG']['bf_pax'].sum()):,} x $250 = ${int(s[s['track']=='LOUNGE_PKG']['bf_rev'].sum()):,}")
         print(f"    - 單含早早人次: {int(s[s['track']=='SINGLE_BF']['bf_pax'].sum()):,} x $400 = ${int(s[s['track']=='SINGLE_BF']['bf_rev'].sum()):,}")
-        print(f"    - 加購/招待早人次($0單價): {int(s[s['track'].isin(['WALKIN_F9_22','COMP_FREE'])]['bf_pax'].sum()):,}")
-        print(f"    - 金旭早餐總人次: {int(s['bf_pax'].sum()):,} -> 早餐總營收 = ${int(s['bf_rev'].sum()):,}")
+        print(f"    - 現場加購核銷早人次(營收列F9-22): {int(s[s['track']=='WALKIN_F9_22']['bf_pax'].sum()):,}")
+        print(f"    - 有效含早總人次: {int(s['bf_pax'].sum()):,} -> 早餐總營收 = ${int(s['bf_rev'].sum()):,}")
         print(f"  不重複含午單號: {p['unique_order_totals'][h]['at_orders_unique']:,} 筆 | 含午間夜: {int(s['at_rn'].sum()):,} 晚")
         print(f"    - 行政廳午人次: {int(s[s['track']=='LOUNGE_PKG']['at_pax'].sum()):,} x $250 = ${int(s[s['track']=='LOUNGE_PKG']['at_rev'].sum()):,}")
-        print(f"    - 加購/招待午人次($0單價): {int(s[s['track'].isin(['WALKIN_F9_22','COMP_FREE'])]['at_pax'].sum()):,}")
-        print(f"    - 金旭午茶總人次: {int(s['at_pax'].sum()):,} -> 下午茶總營收 = ${int(s['at_rev'].sum()):,}")
+        print(f"    - 現場加購核銷午人次(營收列F9-22): {int(s[s['track']=='WALKIN_F9_22']['at_pax'].sum()):,}")
+        print(f"    - 有效含午總人次: {int(s['at_pax'].sum()):,} -> 下午茶總營收 = ${int(s['at_rev'].sum()):,}")
         print(f"  現場加購餐飲營收 (F9-22): ${int(s['f9_22_rev'].sum()):,} ({p['unique_order_totals'][h]['walkin_f9_22_orders_unique']} 筆)")
-        print(f"  公關招待/免費贈餐 ($0): {p['unique_order_totals'][h]['comp_free_orders_unique']} 筆")
         print(f"  >>> {h} 餐飲認定總營收 (三項相加) = NT$ {int(s['fnb_rev'].sum()):,}")
