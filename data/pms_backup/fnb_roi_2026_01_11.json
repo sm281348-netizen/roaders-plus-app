@@ -1,6 +1,6 @@
 {
-  "as_of": "2026-12-15 12:24:11",
-  "version": "v2.0_fixed_400_250_verified",
+  "as_of": "2026-12-15 16:56:23",
+  "version": "v3.0_4track_f9_22_comp0_verified",
   "period_start": "2026-01-01",
   "period_end": "2026-11-30",
   "months": [
@@ -20,8 +20,9 @@
     "single_bf_per_pax": 400,
     "lounge_bf_per_pax": 250,
     "lounge_at_per_pax": 250,
-    "commission_deducted": false,
-    "date_basis": "金旭 HTHP 實際服務日期 (支援 HP08 指定單日，與金旭附加服務明細報表及 f&b_report 100% 對齊)"
+    "walkin_f9_22_mode": "獨立列為月表第 3 項「現場加購餐飲營收 (F9-22)」，依金旭 HTFX 科目 22 實收認列，不拆入早/午茶、不重複計價 HTHP",
+    "comp_free_mode": "保留 HTHP 供餐人次對齊金旭報表，營收金額認列 NT$ 0",
+    "commission_deducted": false
   },
   "htac_monthly": {
     "站前館": {
@@ -286,14 +287,14 @@
       "2026-10": {
         "room_rev": 13800285.0,
         "room_diff": 944.0,
-        "total_rev": 14005409.0,
+        "total_rev": 14001960.0,
         "walkin_fnb_rev": 6640.0,
         "source": "本地金旭 EIS03 結算檔 (theme_eis_202610.csv)"
       },
       "2026-11": {
         "room_rev": 15588808.0,
         "room_diff": 333.0,
-        "total_rev": 15670778.0,
+        "total_rev": 15667445.0,
         "walkin_fnb_rev": 6440.0,
         "source": "本地金旭 EIS03 結算檔 (theme_eis_202611.csv)"
       }
@@ -4871,25 +4872,215 @@
     "站前館": {
       "bf_orders_unique": 1512,
       "at_orders_unique": 1284,
-      "lounge_orders_unique": 1289,
-      "single_bf_orders_unique": 223,
-      "any_meal_orders_unique": 1512
+      "lounge_orders_unique": 1263,
+      "single_bf_orders_unique": 217,
+      "walkin_f9_22_orders_unique": 40,
+      "comp_free_orders_unique": 10,
+      "any_meal_orders_unique": 1527
     },
     "主題館": {
       "bf_orders_unique": 903,
       "at_orders_unique": 899,
-      "lounge_orders_unique": 900,
-      "single_bf_orders_unique": 4,
-      "any_meal_orders_unique": 904
+      "lounge_orders_unique": 884,
+      "single_bf_orders_unique": 0,
+      "walkin_f9_22_orders_unique": 19,
+      "comp_free_orders_unique": 4,
+      "any_meal_orders_unique": 905
     },
     "雙館合計": {
       "bf_orders_unique": 2415,
       "at_orders_unique": 2183,
-      "lounge_orders_unique": 2189,
-      "single_bf_orders_unique": 227,
-      "any_meal_orders_unique": 2416
+      "lounge_orders_unique": 2147,
+      "single_bf_orders_unique": 217,
+      "walkin_f9_22_orders_unique": 59,
+      "comp_free_orders_unique": 14,
+      "any_meal_orders_unique": 2432
     }
   },
+  "comp_orders_summary": [
+    {
+      "hotel": "站前館",
+      "rv01": "84535",
+      "ci_date": "2026-03-23",
+      "co_date": "2026-03-24",
+      "rt": "DT",
+      "ac11": "不含早住宿專案",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "林命權",
+      "bf_pax": 2,
+      "at_pax": 2,
+      "reason": "館長/主管核准招待"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "79943",
+      "ci_date": "2026-05-29",
+      "co_date": "2026-05-30",
+      "rt": "DTP",
+      "ac11": "不含早住宿專案",
+      "ch_group": "Agoda",
+      "guest_name": "CRUZ  MA VINA VERONICA VILLASENOR",
+      "bf_pax": 4,
+      "at_pax": 4,
+      "reason": "館長/主管核准招待"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "89512",
+      "ci_date": "2026-06-20",
+      "co_date": "2026-06-24",
+      "rt": "DF",
+      "ac11": "不含早住宿專案",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "JACK",
+      "bf_pax": 16,
+      "at_pax": 16,
+      "reason": "館長/主管核准招待"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "89513",
+      "ci_date": "2026-06-20",
+      "co_date": "2026-06-21",
+      "rt": "DF",
+      "ac11": "不含早住宿專案",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "JACK",
+      "bf_pax": 4,
+      "at_pax": 4,
+      "reason": "館長/主管核准招待"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "89514",
+      "ci_date": "2026-06-21",
+      "co_date": "2026-06-24",
+      "rt": "F",
+      "ac11": "不含早住宿專案",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "JACK",
+      "bf_pax": 12,
+      "at_pax": 12,
+      "reason": "館長/主管核准招待"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "91478",
+      "ci_date": "2026-07-19",
+      "co_date": "2026-07-21",
+      "rt": "PT",
+      "ac11": "不含早住宿專案",
+      "ch_group": "Trip.com",
+      "guest_name": "YU KUDO",
+      "bf_pax": 4,
+      "at_pax": 0,
+      "reason": "不含早免費升等/招待贈餐"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "90682",
+      "ci_date": "2026-07-25",
+      "co_date": "2026-07-30",
+      "rt": "E",
+      "ac11": "不含早住宿專案",
+      "ch_group": "Trip.com",
+      "guest_name": "KAWENG SOU",
+      "bf_pax": 15,
+      "at_pax": 0,
+      "reason": "不含早免費升等/招待贈餐"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "94515",
+      "ci_date": "2026-08-31",
+      "co_date": "2026-09-01",
+      "rt": "DF",
+      "ac11": "不含早住宿專案",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "SANCHEZ DE MOLINA DELGADO  VERENA",
+      "bf_pax": 3,
+      "at_pax": 0,
+      "reason": "館長/主管核准招待"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "95020",
+      "ci_date": "2026-09-19",
+      "co_date": "2026-09-23",
+      "rt": "PT",
+      "ac11": "不含早住宿專案",
+      "ch_group": "Trip.com",
+      "guest_name": "KENG KUONG CHANG",
+      "bf_pax": 2,
+      "at_pax": 0,
+      "reason": "不含早免費升等/招待贈餐"
+    },
+    {
+      "hotel": "站前館",
+      "rv01": "97647",
+      "ci_date": "2026-10-24",
+      "co_date": "2026-10-26",
+      "rt": "DT",
+      "ac11": "不含早住宿專案",
+      "ch_group": "Agoda",
+      "guest_name": "WEICHENG PENG",
+      "bf_pax": 2,
+      "at_pax": 0,
+      "reason": "不含早免費升等/招待贈餐"
+    },
+    {
+      "hotel": "主題館",
+      "rv01": "67286",
+      "ci_date": "2026-02-24",
+      "co_date": "2026-03-03",
+      "rt": "IDF",
+      "ac11": "(未填專案)",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "張青",
+      "bf_pax": 14,
+      "at_pax": 14,
+      "reason": "館長/主管核准招待"
+    },
+    {
+      "hotel": "主題館",
+      "rv01": "66624",
+      "ci_date": "2026-02-26",
+      "co_date": "2026-03-01",
+      "rt": "IPD/ISD",
+      "ac11": "(未填專案)",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "JOHNSON",
+      "bf_pax": 12,
+      "at_pax": 0,
+      "reason": "館長/主管核准招待"
+    },
+    {
+      "hotel": "主題館",
+      "rv01": "72238",
+      "ci_date": "2026-06-03",
+      "co_date": "2026-06-05",
+      "rt": "ISD",
+      "ac11": "不含早住宿專案",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "MING FAI CHOI",
+      "bf_pax": 2,
+      "at_pax": 0,
+      "reason": "轉介免費贈餐"
+    },
+    {
+      "hotel": "主題館",
+      "rv01": "78606",
+      "ci_date": "2026-09-27",
+      "co_date": "2026-09-28",
+      "rt": "IDF",
+      "ac11": "(未填專案)",
+      "ch_group": "小鹿/票券/國旅",
+      "guest_name": "林采風",
+      "bf_pax": 4,
+      "at_pax": 4,
+      "reason": "轉介免費贈餐"
+    }
+  ],
   "missing_hthp_alerts": [
     {
       "hotel": "站前館",
@@ -5025,8 +5216,10 @@
     }
   ],
   "verification": {
-    "station_service_rows": 5816,
-    "theme_service_rows": 3575,
+    "station_service_rows": 5846,
+    "theme_service_rows": 3579,
+    "station_f9_22_total": 68130,
+    "theme_f9_22_total": 31880,
     "purchase_line_rows": 3366,
     "daily_guest_days": 334
   }

@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
 """
-路徒 PLUS 行旅（站前館 & 主題館）2026/01–2026/11 早餐 & 下午茶收益與成本統計專案模組 (v2 業主定案版)
+路徒 PLUS 行旅（站前館 & 主題館）2026/01–2026/11 早餐 & 下午茶收益與成本統計專案模組 (v3 業主定案終極版)
 =======================================================================================================
-定案商業規則（100% 符合金旭 HT2000 可驗證、零誤差）：
-1. 站前館與主題館嚴格分開標註並提供雙館合計。
-2. 營收認定規則（不考慮佣金扣除、不考慮其他折減因素、筆筆整數可回推金旭原單 RV01）：
-   - 【單含早訂單】（金旭 HTHP 僅含 BF 無 AT）：早餐營收 = 早餐人數 × NT$ 400
-   - 【行政貴賓廳訂單】（金旭 HTHP 同時含 BF 與 AT）：早餐營收 = 早餐人數 × NT$ 250；下午茶營收 = 下午茶人數 × NT$ 250
-   - 【單日下午茶】（僅掛單日 AT）：下午茶營收 = 下午茶人數 × NT$ 250
+定案商業規則（100% 符合金旭 HT2000 可雙向回溯驗證、零重複、零誤差）：
+1. 站前館與主題館嚴格分開標註並提供雙館合計（註：主題館未販售單含早產品，單含早 = 0）。
+2. 四軌分類與三項營收認定規則（不扣佣金、零雙重認列）：
+   - ① 【早餐總營收】   = 行政貴賓廳早餐（人數 × NT$ 250）＋ 站前館單含早（人數 × NT$ 400）
+   - ② 【下午茶總營收】 = 行政貴賓廳下午茶（人數 × NT$ 250）
+   - ③ 【現場加購餐飲營收 (F9-22)】 = 金旭帳務檔 HTFX (科目 22 餐飲費) 當次實收金額（雙館 1-11 月共 NT$ 100,010，100% 吻合金旭 EIS03 月結餐飲費；不拆入早/午茶，其 HTHP 核銷名單單價設 $0 不重複計價）
+   - ④ 【公關招待／免費贈餐 ($0)】 = 保留金旭 HTHP 供餐人次（確保與金旭附加服務明細報表人次 100% 對齊），營收金額認列 NT$ 0。
+   >>> 【餐飲認定總營收】 = ① 早餐總營收 ＋ ② 下午茶總營收 ＋ ③ 現場加購餐飲營收 (F9-22)
 3. 成本統計數據完整呈現：
-   - 完整呈現 2026/01–2026/11 37F The Peak 與 4F Happy Hour (4FHH) 每月採購金額、單據筆數、雙館分攤、單客食材成本、成本率、供應商排行、品項排行與 3,366 筆採購原單查詢。
-4. 一鍵匯出 10 分頁業主稽核級 Excel（含「00_導覽與口徑說明」、全表真實動態乘法/加總公式、營收原單明細與採購成本原單明細）。
+   - 37F The Peak 與 4F Happy Hour (4FHH) 2026/01–11 每月採購金額、單據筆數、雙館分攤、單客食材成本、成本率、供應商排行、品項排行與 3,366 筆採購原單查詢。
+4. 一鍵匯出 10 分頁業主稽核級 Excel（全表內建動態乘法與跨頁加總公式）。
 """
 
 import os
@@ -35,7 +37,7 @@ TARGET_MONTHS = [f"2026-{m:02d}" for m in range(1, 12)]
 BASIS_ZH_MAP = {
     "gross_pay_at_hotel": "OTA到付",
     "net_prepaid": "OTA預付",
-    "direct": "官網直訂",
+    "direct": "官網/現場",
     "corporate": "企業/票券",
 }
 
@@ -52,6 +54,11 @@ def load_fnb_roi_snapshot():
         dtype={"rv01": str, "service_date": str, "ref_stay_date": str, "book_date": str, "ci_date": str, "co_date": str, "room_no": str},
     )
     df_ord["room_no"] = df_ord["room_no"].fillna("")
+    if "f9_22_rev" not in df_ord.columns:
+        df_ord["f9_22_rev"] = 0
+    if "audit_note" not in df_ord.columns:
+        df_ord["audit_note"] = ""
+    df_ord["audit_note"] = df_ord["audit_note"].fillna("")
     df_pur = pd.read_csv(PURCHASES_CSV_PATH) if os.path.exists(PURCHASES_CSV_PATH) else pd.DataFrame()
     return meta, df_ord, df_pur
 
@@ -62,33 +69,34 @@ def compute_monthly_tables(
     single_bf_price: int = 400,
     lounge_bf_price: int = 250,
     lounge_at_price: int = 250,
-    include_walkin_fnb: bool = False,
     k_af_weight: float = 0.6,
 ):
     """
-    依定案單價（預設：單含早 $400/人、行政貴賓廳 早$250 + 午$250/人，不扣佣金）計算：
-    - df_station: 站前館逐月完整統計
-    - df_theme:   主題館逐月完整統計
-    - df_total:   雙館合計逐月統計與成本效益總表
+    依定案四軌規則計算：
+    - df_station:   站前館逐月完整統計
+    - df_theme:     主題館逐月完整統計
+    - df_total:     雙館合計逐月統計與成本效益總表
     - df_cost_stat: 餐飲採購成本深度統計月表
-    - df_ord_calc: 附帶當下計算金額之逐筆服務明細
+    - df_ord_calc:  附帶當下計算金額之逐筆服務/加購明細
     """
     df = df_ord.copy()
-    for col in ["bf_pax", "at_pax", "bf_rn", "at_rn", "ac_rooms", "room_rev"]:
+    for col in ["bf_pax", "at_pax", "bf_rn", "at_rn", "ac_rooms", "room_rev", "f9_22_rev"]:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0)
+        else:
+            df[col] = 0
 
     is_lounge = df["track"] == "LOUNGE_PKG"
     is_single_bf = df["track"] == "SINGLE_BF"
-    is_at_only = df["track"] == "AT_ONLY"
 
     df["calc_bf_unit"] = np.where(is_lounge, lounge_bf_price, np.where(is_single_bf, single_bf_price, 0))
-    df["calc_at_unit"] = np.where(is_lounge | is_at_only, lounge_at_price, 0)
+    df["calc_at_unit"] = np.where(is_lounge, lounge_at_price, 0)
     df["calc_bf_lounge_rev"] = np.where(is_lounge, df["bf_pax"] * lounge_bf_price, 0)
     df["calc_bf_single_rev"] = np.where(is_single_bf, df["bf_pax"] * single_bf_price, 0)
     df["calc_bf_rev"] = df["calc_bf_lounge_rev"] + df["calc_bf_single_rev"]
-    df["calc_at_rev"] = df["at_pax"] * df["calc_at_unit"]
-    df["calc_total_fnb_rev"] = df["calc_bf_rev"] + df["calc_at_rev"]
+    df["calc_at_rev"] = np.where(is_lounge, df["at_pax"] * lounge_at_price, 0)
+    df["calc_f9_22_rev"] = df["f9_22_rev"].round(0).astype(int)
+    df["calc_total_fnb_rev"] = df["calc_bf_rev"] + df["calc_at_rev"] + df["calc_f9_22_rev"]
 
     eis_all = meta.get("eis_monthly", {})
     htac_all = meta.get("htac_monthly", {})
@@ -125,7 +133,6 @@ def compute_monthly_tables(
         else:
             cb, ca = 0.0, 0.0
             peak_cost_st = int(round(peak_cost * 0.5))
-        # 餘額法確保 站前攤提 + 主題攤提 === 雙館總成本 (零四捨五入誤差！)
         peak_cost_th = peak_cost - peak_cost_st
 
         hh_cost_st = int(round(hh_cost * 0.5))
@@ -141,35 +148,40 @@ def compute_monthly_tables(
             sub_at = sub[sub["at_pax"] > 0]
             sub_lounge = sub[sub["track"] == "LOUNGE_PKG"]
             sub_single = sub[sub["track"] == "SINGLE_BF"]
+            sub_other = sub[~sub["track"].isin(["LOUNGE_PKG", "SINGLE_BF"])]
 
             bf_orders = int(sub_bf["rv01"].nunique())
             bf_rn = int(sub_bf["bf_rn"].sum())
             lounge_bf_pax = int(sub_lounge["bf_pax"].sum())
             single_bf_pax = int(sub_single["bf_pax"].sum())
-            bf_pax = lounge_bf_pax + single_bf_pax
+            other_bf_pax = int(sub_other["bf_pax"].sum())
+            bf_pax = lounge_bf_pax + single_bf_pax + other_bf_pax
 
             at_orders = int(sub_at["rv01"].nunique())
             at_rn = int(sub_at["at_rn"].sum())
-            at_pax = int(sub["at_pax"].sum())
+            lounge_at_pax = int(sub_lounge["at_pax"].sum())
+            other_at_pax = int(sub_other["at_pax"].sum())
+            at_pax = lounge_at_pax + other_at_pax
 
             lounge_orders = int(sub_lounge["rv01"].nunique())
             single_orders = int(sub_single["rv01"].nunique())
             single_rn = int(sub_single["bf_rn"].sum())
+            f9_22_orders = int(sub[sub["calc_f9_22_rev"] != 0]["rv01"].nunique())
 
             bf_lounge_rev = int(round(float(sub["calc_bf_lounge_rev"].sum())))
             bf_single_rev = int(round(float(sub["calc_bf_single_rev"].sum())))
             bf_rev = bf_lounge_rev + bf_single_rev
             at_rev = int(round(float(sub["calc_at_rev"].sum())))
+            f9_22_rev = int(round(float(sub["calc_f9_22_rev"].sum())))
 
             eis_h = eis_all.get(h_name, {}).get(ym, {})
             htac_h = htac_all.get(h_name, {}).get(ym, {})
             eis_room_rev = int(round(float(eis_h.get("room_rev", htac_h.get("total_room_rev", 0.0)))))
             eis_total_rev = int(round(float(eis_h.get("total_rev", eis_room_rev))))
-            walkin_fnb = int(round(float(eis_h.get("walkin_fnb_rev", 0.0))))
 
             meal_orders_room_rev = int(round(float(sub["room_rev"].sum())))
-            fnb_core_rev = bf_rev + at_rev
-            fnb_total_rev = fnb_core_rev + (walkin_fnb if include_walkin_fnb else 0)
+            # 方案 B：三項獨立列示、相加等於餐飲認定總營收
+            fnb_total_rev = bf_rev + at_rev + f9_22_rev
 
             alloc_tot_cost = pk_alloc + hh_alloc
             gross_profit_peak = fnb_total_rev - pk_alloc
@@ -182,13 +194,17 @@ def compute_monthly_tables(
                 "含早餐間夜(房晚)": bf_rn,
                 "行政廳早餐人次": lounge_bf_pax,
                 "單含早早餐人次": single_bf_pax,
+                "加購與招待早餐人次($0)": other_bf_pax,
                 "金旭早餐總人次": bf_pax,
                 "含下午茶訂單數(筆)": at_orders,
                 "含下午茶間夜(房晚)": at_rn,
+                "行政廳午茶人次": lounge_at_pax,
+                "加購與招待午茶人次($0)": other_at_pax,
                 "金旭午茶總人次": at_pax,
                 "行政廳訂單數(筆)": lounge_orders,
                 "單含早訂單數(筆)": single_orders,
                 "單含早間夜(房晚)": single_rn,
+                "現場加購訂單數(筆)": f9_22_orders,
                 "早餐預估來客(現場表)": bf_est,
                 "早餐實際來客數": bf_act,
                 "早餐到餐率(%)": round(bf_act / bf_est * 100, 1) if bf_est > 0 else 0.0,
@@ -200,13 +216,14 @@ def compute_monthly_tables(
                 "單含早早餐營收": bf_single_rev,
                 "早餐總營收": bf_rev,
                 "下午茶總營收": at_rev,
-                "現場加購餐飲費(EIS)": walkin_fnb,
+                "現場加購餐飲營收(F9-22)": f9_22_rev,
                 "餐飲認定總營收": fnb_total_rev,
                 "全館月房租費(EIS)": eis_room_rev,
                 "全館月總營收(EIS)": eis_total_rev,
                 "含餐訂單帶動總房租": meal_orders_room_rev,
                 "早餐營收佔月總營收(%)": round(bf_rev / eis_total_rev * 100, 2) if eis_total_rev > 0 else 0.0,
                 "下午茶營收佔月總營收(%)": round(at_rev / eis_total_rev * 100, 2) if eis_total_rev > 0 else 0.0,
+                "現場加購佔月總營收(%)": round(f9_22_rev / eis_total_rev * 100, 2) if eis_total_rev > 0 else 0.0,
                 "餐飲總營收佔月總營收(%)": round(fnb_total_rev / eis_total_rev * 100, 2) if eis_total_rev > 0 else 0.0,
                 "含餐訂單撬動客房營收佔比(%)": round(meal_orders_room_rev / eis_room_rev * 100, 2) if eis_room_rev > 0 else 0.0,
                 "ThePeak攤提成本": pk_alloc,
@@ -225,8 +242,8 @@ def compute_monthly_tables(
 
         tot_bf_rev = rs["早餐總營收"] + rt["早餐總營收"]
         tot_at_rev = rs["下午茶總營收"] + rt["下午茶總營收"]
-        tot_walkin = rs["現場加購餐飲費(EIS)"] + rt["現場加購餐飲費(EIS)"]
-        tot_fnb_rev = rs["餐飲認定總營收"] + rt["餐飲認定總營收"]
+        tot_f9_22 = rs["現場加購餐飲營收(F9-22)"] + rt["現場加購餐飲營收(F9-22)"]
+        tot_fnb_rev = tot_bf_rev + tot_at_rev + tot_f9_22
         tot_eis_room = rs["全館月房租費(EIS)"] + rt["全館月房租費(EIS)"]
         tot_eis_rev = rs["全館月總營收(EIS)"] + rt["全館月總營收(EIS)"]
         tot_meal_room_rev = rs["含餐訂單帶動總房租"] + rt["含餐訂單帶動總房租"]
@@ -266,13 +283,16 @@ def compute_monthly_tables(
             "站前_午茶營收": rs["下午茶總營收"],
             "主題_午茶營收": rt["下午茶總營收"],
             "合計_午茶營收": tot_at_rev,
-            "現場加購餐飲費(EIS)": tot_walkin,
+            "站前_現場加購(F9-22)": rs["現場加購餐飲營收(F9-22)"],
+            "主題_現場加購(F9-22)": rt["現場加購餐飲營收(F9-22)"],
+            "現場加購餐飲營收(F9-22)": tot_f9_22,
             "雙館餐飲認定總營收": tot_fnb_rev,
             "雙館月房租費(EIS)": tot_eis_room,
             "雙館月總營收(EIS)": tot_eis_rev,
             "含餐訂單帶動總房租": tot_meal_room_rev,
             "早餐佔總營收(%)": round(tot_bf_rev / tot_eis_rev * 100, 2) if tot_eis_rev > 0 else 0.0,
             "午茶佔總營收(%)": round(tot_at_rev / tot_eis_rev * 100, 2) if tot_eis_rev > 0 else 0.0,
+            "現場加購佔總營收(%)": round(tot_f9_22 / tot_eis_rev * 100, 2) if tot_eis_rev > 0 else 0.0,
             "餐飲合計佔總營收(%)": round(tot_fnb_rev / tot_eis_rev * 100, 2) if tot_eis_rev > 0 else 0.0,
             "含餐撬動客房營收(%)": round(tot_meal_room_rev / tot_eis_room * 100, 2) if tot_eis_room > 0 else 0.0,
             "ThePeak採購成本": peak_cost,
@@ -328,12 +348,12 @@ def build_owner_excel_bytes(
     - 01_雙館月度總表與成本效益
     - 02_站前館月度統計
     - 03_主題館月度統計
-    - 04_單含早400元專項核對
-    - 05_站前館含餐訂單明細（每列內建 =人數×單價 公式）
-    - 06_主題館含餐訂單明細（每列內建 =人數×單價 公式）
+    - 04_單含早與加購招待核對（含站前單含早$400、雙館F9-22現場加購實收、公關招待$0備查）
+    - 05_站前館含餐訂單明細（每列內建 =人數×單價 與 +F9-22 公式）
+    - 06_主題館含餐訂單明細（每列內建 =人數×單價 與 +F9-22 公式）
     - 07_每日實際來客明細
     - 08_餐飲成本統計分析（月度分攤、單客成本、供應商排行、前25大品項、金旭內控提醒）
-    - 09_採購成本逐筆明細（3,366筆 The Peak + 4FHH 原始採購單據，底部 =SUM 對齊總表）
+    - 09_採購成本逐筆明細（3,366筆 The Peak + 4FHH 原始採購單據）
     """
     wb = Workbook()
     font_title = Font(name="微軟正黑體", size=14, bold=True, color="FFFFFF")
@@ -411,7 +431,7 @@ def build_owner_excel_bytes(
     style_banner(
         ws0, 5,
         "路徒 PLUS 行旅（站前館 & 主題館）2026/01–2026/11 早餐 & 下午茶收益與成本統計報告",
-        f"資料基準日：{meta.get('as_of', '')} ｜ 定案口徑：單含早 NT${s_bf_p}/人、行政貴賓廳 早餐 NT${l_bf_p}/人 + 下午茶 NT${l_at_p}/人（不扣佣金，100% 金旭原單可驗證）"
+        f"資料基準日：{meta.get('as_of', '')} ｜ 定案口徑：站前單含早 NT${s_bf_p}/人、行政貴賓廳 早NT${l_bf_p}+午NT${l_at_p}/人、現場加購依金旭 F9-22 實收獨立列示、公關招待 $0"
     )
 
     ws0.cell(4, 1, "一、2026/01–2026/11 雙館核心收益與成本總覽（自動連動分頁公式）").font = font_sec
@@ -425,34 +445,35 @@ def build_owner_excel_bytes(
 
     tot_r = 16
     # 嚴格對齊 Sheet 01 / Sheet 02 / Sheet 03 之欄位座標：
-    # Sheet 02 & 03 共用座標：
-    #   B:含早筆 C:含早間夜 D:行政廳早人次 E:單含早人次 F:金旭早總人次 G:含午筆 H:含午間夜 I:金旭午總人次
-    #   K:早實際來客 N:午實際來客 R:早餐總營收 S:下午茶總營收 U:餐飲認定總營收 W:全館月總營收(EIS) AC:Peak攤提 AD:4FHH攤提
-    # Sheet 01 座標：
+    # Sheet 02 & 03 共用座標 (39欄 A..AM)：
+    #   B:含早筆 C:含早間夜 H:含午筆 I:含午間夜 N:早實際來客 Q:午實際來客
+    #   U:早餐總營收 V:下午茶總營收 W:現場加購餐飲營收(F9-22) X:餐飲認定總營收 Z:全館月總營收(EIS) AG:Peak攤提 AH:4FHH攤提
+    # Sheet 01 座標 (48欄 A..AV)：
     #   D:合計含早筆 E:合計含早間夜 H:合計含午筆 I:合計含午間夜 M:合計早實際來客 R:合計午實際來客 T:4FHH實際來客
-    #   W:合計早餐營收 Z:合計午茶營收 AB:雙館餐飲認定總營收 AD:雙館月總營收(EIS) AJ:ThePeak採購成本 AK:4FHH採購成本
+    #   W:合計早餐營收 Z:合計午茶營收 AC:現場加購餐飲營收(F9-22) AD:雙館餐飲認定總營收 AF:雙館月總營收(EIS) AM:ThePeak採購成本 AN:4FHH採購成本
     kpi_rows = [
-        ("含早餐不重複訂單數 (筆)", f"='02_站前館月度統計'!B{tot_r}", f"='03_主題館月度統計'!B{tot_r}", f"='01_雙館月度總表與成本效益'!D{tot_r}", "金旭有效訂單 (ACTV) 全期不重複訂房單號數", FMT_INT),
-        ("含早餐間夜數 (房晚)", f"='02_站前館月度統計'!C{tot_r}", f"='03_主題館月度統計'!C{tot_r}", f"='01_雙館月度總表與成本效益'!E{tot_r}", "金旭含早餐服務房晚總計", FMT_INT),
-        ("含下午茶不重複訂單數 (筆)", f"='02_站前館月度統計'!G{tot_r}", f"='03_主題館月度統計'!G{tot_r}", f"='01_雙館月度總表與成本效益'!H{tot_r}", "行政貴賓廳含下午茶全期不重複訂房單號數", FMT_INT),
-        ("含下午茶間夜數 (房晚)", f"='02_站前館月度統計'!H{tot_r}", f"='03_主題館月度統計'!H{tot_r}", f"='01_雙館月度總表與成本效益'!I{tot_r}", "金旭含下午茶服務房晚總計", FMT_INT),
-        ("早餐實際來客數 (人次)", f"='02_站前館月度統計'!K{tot_r}", f"='03_主題館月度統計'!K{tot_r}", f"='01_雙館月度總表與成本效益'!M{tot_r}", "現場 f&b_report 實際入場核銷早餐總人次", FMT_INT),
-        ("下午茶實際來客數 (人次)", f"='02_站前館月度統計'!N{tot_r}", f"='03_主題館月度統計'!N{tot_r}", f"='01_雙館月度總表與成本效益'!R{tot_r}", "現場 f&b_report 實際入場核銷午茶總人次", FMT_INT),
-        ("早餐認定總營收 (NT$)", f"='02_站前館月度統計'!R{tot_r}", f"='03_主題館月度統計'!R{tot_r}", f"='01_雙館月度總表與成本效益'!W{tot_r}", f"行政廳早人次×${l_bf_p} + 單含早人次×${s_bf_p}（不扣佣金）", FMT_MONEY),
-        ("下午茶認定總營收 (NT$)", f"='02_站前館月度統計'!S{tot_r}", f"='03_主題館月度統計'!S{tot_r}", f"='01_雙館月度總表與成本效益'!Z{tot_r}", f"下午茶總人次×${l_at_p}（不扣佣金）", FMT_MONEY),
-        ("餐飲認定總營收 (NT$)", f"='02_站前館月度統計'!U{tot_r}", f"='03_主題館月度統計'!U{tot_r}", f"='01_雙館月度總表與成本效益'!AB{tot_r}", "早餐總營收 + 下午茶總營收" + (" + 現場加購" if params_desc.get("include_walkin") else ""), FMT_MONEY),
-        ("全館月結總營收 EIS03 (NT$)", f"='02_站前館月度統計'!W{tot_r}", f"='03_主題館月度統計'!W{tot_r}", f"='01_雙館月度總表與成本效益'!AD{tot_r}", "金旭官方 EIS03 1–11 月全館總收入", FMT_MONEY),
-        ("餐飲營收佔全館總營收比 (%)", "=B14/B15", "=C14/C15", "=D14/D15", "餐飲認定總營收 ÷ 全館月結總營收 (收益比效益)", FMT_PCT2),
-        ("37F The Peak 採購成本 (NT$)", f"='02_站前館月度統計'!AC{tot_r}", f"='03_主題館月度統計'!AC{tot_r}", f"='01_雙館月度總表與成本效益'!AJ{tot_r}", "1-10月會計總帳 + 11月採購日報（雙館依來客加權攤提）", FMT_MONEY),
-        ("4F HH 歡飲時刻採購成本 (NT$)", f"='02_站前館月度統計'!AD{tot_r}", f"='03_主題館月度統計'!AD{tot_r}", f"='01_雙館月度總表與成本效益'!AK{tot_r}", f"1-10月會計總帳 + 11月日報（雙館 50/50 均分，零營收認列；全期實際來客 {int(df_tot['4FHH實際來客'].sum()):,} 人次）", FMT_MONEY),
-        ("全餐飲合計採購成本 (NT$)", "=B17+B18", "=C17+C18", "=D17+D18", "The Peak + 4FHH 全部食材耗材採購總支出", FMT_MONEY),
-        ("The Peak 食材採購毛利 (NT$)", "=B14-B17", "=C14-C17", "=D14-D17", "餐飲認定總營收 − The Peak 採購成本（未含人事水電）", FMT_MONEY),
-        ("The Peak 食材投報率 (%)", "=IF(B17>0,(B14-B17)/B17,0)", "=IF(C17>0,(C14-C17)/C17,0)", "=IF(D17>0,(D14-D17)/D17,0)", "The Peak 食材毛利 ÷ The Peak 採購成本", FMT_PCT1),
-        ("含 4FHH 整體食材毛利 (NT$)", "=B14-B19", "=C14-C19", "=D14-D19", "餐飲認定總營收 − (The Peak + 4FHH 總採購成本)", FMT_MONEY),
-        ("含 4FHH 整體食材投報率 (%)", "=IF(B19>0,(B14-B19)/B19,0)", "=IF(C19>0,(C14-C19)/C19,0)", "=IF(D19>0,(D14-D19)/D19,0)", "納入免費 4FHH 採購成本後之全餐飲食材投報率（未含人事水電）", FMT_PCT1),
+        ("含早餐不重複訂單數 (筆)", f"='02_站前館月度統計'!B{tot_r}", f"='03_主題館月度統計'!B{tot_r}", f"='01_雙館月度總表與成本效益'!D{tot_r}", "金旭有效訂單 (ACTV) 全期有掛早餐之不重複單號數", FMT_INT),
+        ("含早餐間夜數 (房晚)", f"='02_站前館月度統計'!C{tot_r}", f"='03_主題館月度統計'!C{tot_r}", f"='01_雙館月度總表與成本效益'!E{tot_r}", "金旭 HTHP 含早餐服務房晚總計", FMT_INT),
+        ("含下午茶不重複訂單數 (筆)", f"='02_站前館月度統計'!H{tot_r}", f"='03_主題館月度統計'!H{tot_r}", f"='01_雙館月度總表與成本效益'!H{tot_r}", "金旭有效訂單 (ACTV) 全期有掛下午茶之不重複單號數", FMT_INT),
+        ("含下午茶間夜數 (房晚)", f"='02_站前館月度統計'!I{tot_r}", f"='03_主題館月度統計'!I{tot_r}", f"='01_雙館月度總表與成本效益'!I{tot_r}", "金旭 HTHP 含下午茶服務房晚總計", FMT_INT),
+        ("早餐實際來客數 (人次)", f"='02_站前館月度統計'!N{tot_r}", f"='03_主題館月度統計'!N{tot_r}", f"='01_雙館月度總表與成本效益'!M{tot_r}", "現場 f&b_report 實際入場核銷早餐總人次", FMT_INT),
+        ("下午茶實際來客數 (人次)", f"='02_站前館月度統計'!Q{tot_r}", f"='03_主題館月度統計'!Q{tot_r}", f"='01_雙館月度總表與成本效益'!R{tot_r}", "現場 f&b_report 實際入場核銷午茶總人次", FMT_INT),
+        ("① 早餐認定總營收 (NT$)", f"='02_站前館月度統計'!U{tot_r}", f"='03_主題館月度統計'!U{tot_r}", f"='01_雙館月度總表與成本效益'!W{tot_r}", f"行政廳早人次×${l_bf_p} + 站前單含早人次×${s_bf_p}（主題館無單含早=0）", FMT_MONEY),
+        ("② 下午茶認定總營收 (NT$)", f"='02_站前館月度統計'!V{tot_r}", f"='03_主題館月度統計'!V{tot_r}", f"='01_雙館月度總表與成本效益'!Z{tot_r}", f"行政廳午茶人次×${l_at_p}（不扣佣金）", FMT_MONEY),
+        ("③ 現場加購餐飲營收 F9-22 (NT$)", f"='02_站前館月度統計'!W{tot_r}", f"='03_主題館月度統計'!W{tot_r}", f"='01_雙館月度總表與成本效益'!AC{tot_r}", "金旭 HTFX (科目 22 餐飲費) 現場加購實收（100% 吻合 EIS03，不重複計價 HTHP）", FMT_MONEY),
+        ("餐飲認定總營收 (①+②+③) (NT$)", f"='02_站前館月度統計'!X{tot_r}", f"='03_主題館月度統計'!X{tot_r}", f"='01_雙館月度總表與成本效益'!AD{tot_r}", "早餐總營收 + 下午茶總營收 + 現場加購餐飲營收 (F9-22)", FMT_MONEY),
+        ("全館月結總營收 EIS03 (NT$)", f"='02_站前館月度統計'!Z{tot_r}", f"='03_主題館月度統計'!Z{tot_r}", f"='01_雙館月度總表與成本效益'!AF{tot_r}", "金旭官方 EIS03 1–11 月全館總收入", FMT_MONEY),
+        ("餐飲營收佔全館總營收比 (%)", "=B15/B16", "=C15/C16", "=D15/D16", "餐飲認定總營收 ÷ 全館月結總營收 (收益比效益)", FMT_PCT2),
+        ("37F The Peak 採購成本 (NT$)", f"='02_站前館月度統計'!AG{tot_r}", f"='03_主題館月度統計'!AG{tot_r}", f"='01_雙館月度總表與成本效益'!AM{tot_r}", "1-10月會計總帳 + 11月採購日報（雙館依來客加權攤提）", FMT_MONEY),
+        ("4F HH 歡飲時刻採購成本 (NT$)", f"='02_站前館月度統計'!AH{tot_r}", f"='03_主題館月度統計'!AH{tot_r}", f"='01_雙館月度總表與成本效益'!AN{tot_r}", f"1-10月會計總帳 + 11月日報（雙館 50/50 均分，零營收認列；全期服務 {int(df_tot['4FHH實際來客'].sum()):,} 人次）", FMT_MONEY),
+        ("全餐飲合計採購成本 (NT$)", "=B18+B19", "=C18+C19", "=D18+D19", "The Peak + 4FHH 全部食材耗材採購總支出", FMT_MONEY),
+        ("The Peak 食材採購毛利 (NT$)", "=B15-B18", "=C15-C18", "=D15-D18", "餐飲認定總營收 − The Peak 採購成本（未含人事水電）", FMT_MONEY),
+        ("The Peak 食材投報率 (%)", "=IF(B18>0,(B15-B18)/B18,0)", "=IF(C18>0,(C15-C18)/C18,0)", "=IF(D18>0,(D15-D18)/D18,0)", "The Peak 食材毛利 ÷ The Peak 採購成本", FMT_PCT1),
+        ("含 4FHH 整體食材毛利 (NT$)", "=B15-B20", "=C15-C20", "=D15-D20", "餐飲認定總營收 − (The Peak + 4FHH 總採購成本)", FMT_MONEY),
+        ("含 4FHH 整體食材投報率 (%)", "=IF(B20>0,(B15-B20)/B20,0)", "=IF(C20>0,(C15-C20)/C20,0)", "=IF(D20>0,(D15-D20)/D20,0)", "納入免費 4FHH 採購成本後之全餐飲食材投報率（未含人事水電）", FMT_PCT1),
     ]
     for idx, (lbl, f_st, f_th, f_tot, desc, num_fmt) in enumerate(kpi_rows, start=6):
-        ws0.cell(idx, 1, lbl).font = font_bold if any(k in lbl for k in ["總營收", "投報率", "毛利", "合計採購"]) else font_body
+        ws0.cell(idx, 1, lbl).font = font_bold if any(k in lbl for k in ["總營收", "F9-22", "投報率", "毛利", "合計採購"]) else font_body
         for ci, val in [(2, f_st), (3, f_th), (4, f_tot)]:
             cc = ws0.cell(idx, ci, val)
             cc.font = font_tot if ci == 4 else font_body
@@ -466,7 +487,7 @@ def build_owner_excel_bytes(
                 ws0.cell(idx, ci).fill = bg
         ws0.row_dimensions[idx].height = 20
 
-    nav_start = 26
+    nav_start = 27
     ws0.cell(nav_start, 1, "二、本 Excel 報表 10 個分頁白話導覽（業主閱讀指南）").font = font_sec
     for j, h in enumerate(["分頁順序", "分頁名稱", "頁籤顏色", "這頁代表什麼？（白話說明）", "如何驗算 / 用途"], 1):
         c = ws0.cell(nav_start + 1, j, h)
@@ -477,16 +498,16 @@ def build_owner_excel_bytes(
     ws0.row_dimensions[nav_start + 1].height = 24
 
     nav_items = [
-        ("封面導覽", "00_導覽與口徑說明", "深藍色", "全期雙館總結論 KPI、各分頁白話導覽地圖與定案計價規則", "業主打開第一頁 1 分鐘掌握全局"),
-        ("核心總表", "01_雙館月度總表與成本效益", "翠綠色", "2026/01–11 雙館合併之訂單數、來客數、早/午茶營收、月總營收收益比、Peak+4FHH成本與毛利", "經營會議主表（全動態公式）"),
-        ("分館月表", "02_站前館月度統計", "靛藍色", "站前館獨立月表：清楚拆出「行政廳早×$250」與「單含早×$400」、實際來客、站前收益比與攤提成本", "站前館獨立績效與公式驗算"),
-        ("分館月表", "03_主題館月度統計", "琥珀色", "主題館獨立月表：行政貴賓廳訂單、實際來客、主題館收益比與攤提成本", "主題館獨立績效與公式驗算"),
-        ("專項核對", "04_單含早400元專項核對", "紫羅蘭", "專門檢視全部「單含早訂單（每人$400）」之逐月、逐通路房型彙總與逐筆單號明細", "一秒驗算單含早人數 × $400"),
-        ("營收底稿", "05_站前館含餐訂單明細", "鐵灰色", "站前館每一筆金旭原單 (RV01)、服務日期、房型、人數與 =人數×單價 公式", "會計反查金旭原單（加總100%吻合02表）"),
-        ("營收底稿", "06_主題館含餐訂單明細", "鐵灰色", "主題館每一筆金旭原單 (RV01)、服務日期、房型、人數與 =人數×單價 公式", "會計反查金旭原單（加總100%吻合03表）"),
+        ("封面導覽", "00_導覽與口徑說明", "深藍色", "全期雙館總結論 KPI、各分頁白話導覽地圖與四軌計價規則", "業主打開第一頁 1 分鐘掌握全局"),
+        ("核心總表", "01_雙館月度總表與成本效益", "翠綠色", "2026/01–11 雙館合併之訂單數、來客數、三大營收(早+午+F9-22)、收益比、Peak+4FHH成本與毛利", "經營會議主表（全動態公式）"),
+        ("分館月表", "02_站前館月度統計", "靛藍色", "站前館獨立月表：拆列「行政廳早×$250」、「單含早×$400」、「現場加購F9-22」與招待人次($0)", "站前館獨立績效與公式驗算"),
+        ("分館月表", "03_主題館月度統計", "琥珀色", "主題館獨立月表：行政貴賓廳($250+$250)、「現場加購F9-22」與招待人次($0)，單含早為 0", "主題館獨立績效與公式驗算"),
+        ("專項核對", "04_單含早與加購招待核對", "紫羅蘭", "站前單含早($400)彙總與明細 ＋ 雙館 F9-22 現場加購實收帳務($100,010) ＋ 公關招待($0)備查", "一頁驗算三大特殊軌道零重複"),
+        ("營收底稿", "05_站前館含餐訂單明細", "鐵灰色", "站前館每一筆金旭原單 (RV01)、服務日期、訂單四軌類別、=人數×單價 與 +F9-22 公式", "會計反查金旭原單（100%吻合02表）"),
+        ("營收底稿", "06_主題館含餐訂單明細", "鐵灰色", "主題館每一筆金旭原單 (RV01)、服務日期、訂單四軌類別、=人數×單價 與 +F9-22 公式", "會計反查金旭原單（100%吻合03表）"),
         ("來客底稿", "07_每日實際來客明細", "金黃色", "2026/01/01–11/30 共 334 天，雙館每日早餐/下午茶預估 vs 實際來客數與 4FHH 來客", "核對現場 f&b_report 到餐率"),
         ("成本統計", "08_餐飲成本統計分析", "珊瑚紅", "The Peak & 4FHH 每月採購統計、雙館分攤、單客食材成本、供應商與前 25 大品項排行", "業主檢視餐飲成本結構與單客耗用"),
-        ("成本底稿", "09_採購成本逐筆明細", "深棕色", "2026/01–11 共 3,366 筆 The Peak + 4FHH 原始採購單據明細（供應商/品名/單價/小計）", "財務逐筆核對採購帳（加總100%吻合08表）"),
+        ("成本底稿", "09_採購成本逐筆明細", "深棕色", "2026/01–11 共 3,366 筆 The Peak + 4FHH 原始採購單據明細（供應商/品名/單價/小計）", "財務逐筆核對採購帳（吻合08表）"),
     ]
     for i, row_vals in enumerate(nav_items, start=nav_start + 2):
         for j, v in enumerate(row_vals, 1):
@@ -499,25 +520,25 @@ def build_owner_excel_bytes(
         ws0.row_dimensions[i].height = 21
 
     rule_start = nav_start + 2 + len(nav_items) + 1
-    ws0.cell(rule_start, 1, "三、定案計算規則與對帳驗證聲明").font = font_sec
+    ws0.cell(rule_start, 1, "三、定案四軌計算規則與對帳驗證聲明").font = font_sec
     rules_text = [
-        f"1. 營收定價規則（不扣除 OTA 佣金）：①【單含早訂單】（金旭 HTHP 僅掛 BF 無 AT）一律按 早餐人數 × NT${s_bf_p:,} 計算營收；②【行政貴賓廳訂單】（金旭 HTHP 同時掛 BF+AT）一律按 早餐人數 × NT${l_bf_p:,} + 下午茶人數 × NT${l_at_p:,} 計算營收。",
-        "2. 100% 金旭原單對齊：所有訂單與人次直接取自雙館金旭 HT2000 有效訂單 (ACTV) 之附加服務檔 HTHP（完整支援 HP08 指定單日服務日期），與金旭內建「附加服務明細報表」及現場 f&b_report 日期軸 100% 對齊零誤差。",
+        f"1. 四軌營收定價（不扣佣金、零重複）：①【行政貴賓廳】早餐×NT${l_bf_p:,} + 下午茶×NT${l_at_p:,}（退房日當天僅有早餐者同單歸戶按 NT${l_bf_p:,}/人計）；②【站前館單含早】7-9月大房型(DF/F/DTP)及10-11月全館含早專案一律按 早餐×NT${s_bf_p:,} 計（主題館無單含早產品=0）；③【現場加購餐飲營收 (F9-22)】依金旭帳務檔 HTFX 科目 22 實收金額獨立列為月表第 3 項營收（雙館共 NT$100,010，100% 吻合 EIS03，其 HTHP 核銷名單單價設 $0 不重複計價）；④【公關招待／免費贈餐】保留 HTHP 供餐人次對齊金旭報表，營收認列 NT$0。",
+        "2. 100% 金旭雙向對齊：所有供餐總人次（行政廳＋單含早＋加購與招待人次）與金旭內建「附加服務明細報表」(含 HP08 指定單日) 100% 單人零誤差吻合；所有現場加購金額與金旭官方月結 EIS03「餐飲費」逐月 100% 零誤差吻合。",
         f"3. 訂單筆數說明：各月列顯示「當月有服務之不重複訂房單號數」，1-11月合計列直接顯示「全期不重複訂房單號總數」（站前含早 {u_st['bf_orders_unique']:,} 筆、主題含早 {u_th['bf_orders_unique']:,} 筆，剔除跨月住宿重複計數）。",
-        f"4. 採購成本統計：2026/01–10 取自官方會計總帳 (purchase_data 含稅小計)，2026/11 尚待會計關帳故暫以現場每日採購日報表暫結（依 6–10 月會計帳與日報歷史比值約 1.24 倍，11 月正式關帳後總成本可能再增約 $4.5 萬）。4FHH 為全館免費服務，零營收認列、成本 50/50 雙館均分；The Peak 依實際來客加權 (午茶權重 k={params_desc['k_val']}) 雙館攤提。所有毛利與投報率均為「食材採購毛利 / 食材投報率（未含人事水電）」。",
+        f"4. 採購成本統計：2026/01–10 取自官方會計總帳 (purchase_data 含稅小計)，2026/11 尚待會計關帳故暫以現場每日採購日報表暫結。4FHH 為全館免費服務，零營收認列、成本 50/50 雙館均分；The Peak 依實際來客加權 (午茶權重 k={params_desc['k_val']}) 雙館攤提。所有毛利與投報率均為「食材採購毛利 / 食材投報率（未含人事水電）」。",
     ]
     for i, txt in enumerate(rules_text, start=rule_start + 1):
         ws0.merge_cells(start_row=i, start_column=1, end_row=i, end_column=5)
         c = ws0.cell(i, 1, txt)
         c.font = font_note
         c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
-        ws0.row_dimensions[i].height = 28
+        ws0.row_dimensions[i].height = 30
 
-    ws0.column_dimensions["A"].width = 30
+    ws0.column_dimensions["A"].width = 32
     ws0.column_dimensions["B"].width = 24
     ws0.column_dimensions["C"].width = 22
     ws0.column_dimensions["D"].width = 38
-    ws0.column_dimensions["E"].width = 50
+    ws0.column_dimensions["E"].width = 54
 
     # =========================================================================
     # Helper: 月度表產生器
@@ -578,140 +599,154 @@ def build_owner_excel_bytes(
         return ws
 
     # =========================================================================
-    # Sheet 1: 01_雙館月度總表與成本效益 (A..AS = 45 欄)
+    # Sheet 1: 01_雙館月度總表與成本效益 (A..AV = 48 欄)
     # =========================================================================
     tot_cols_spec = [
-        ("月份", "月份", None, "label"),                                                                 # A
-        ("站前含早訂單(筆)", "站前_含早訂單(筆)", FMT_INT, u_st["bf_orders_unique"]),                      # B (不重複總筆數)
-        ("主題含早訂單(筆)", "主題_含早訂單(筆)", FMT_INT, u_th["bf_orders_unique"]),                      # C
-        ("合計含早訂單(筆)", lambda r: f"=B{r}+C{r}", FMT_INT, lambda tr, sr, er: f"=B{tr}+C{tr}"),       # D
-        ("合計含早間夜(房晚)", "合計_含早間夜(房晚)", FMT_INT, "sum"),                                     # E
-        ("站前含午茶訂單(筆)", "站前_含午茶訂單(筆)", FMT_INT, u_st["at_orders_unique"]),                  # F
-        ("主題含午茶訂單(筆)", "主題_含午茶訂單(筆)", FMT_INT, u_th["at_orders_unique"]),                  # G
-        ("合計含午茶訂單(筆)", lambda r: f"=F{r}+G{r}", FMT_INT, lambda tr, sr, er: f"=F{tr}+G{tr}"),     # H
-        ("合計含午茶間夜(房晚)", "合計_含午茶間夜(房晚)", FMT_INT, "sum"),                                 # I
-        ("雙館早餐預估(現場表)", "雙館_早餐預估(現場表)", FMT_INT, "sum"),                                 # J
-        ("站前早餐實際來客", "站前_早餐實際來客", FMT_INT, "sum"),                                         # K
-        ("主題早餐實際來客", "主題_早餐實際來客", FMT_INT, "sum"),                                         # L
-        ("合計早餐實際來客", lambda r: f"=K{r}+L{r}", FMT_INT, "sum"),                                    # M
-        ("早餐到餐率(%)", lambda r: f"=IF(J{r}>0,M{r}/J{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(J{tr}>0,M{tr}/J{tr},0)"), # N (加權！)
-        ("雙館午茶預估(現場表)", "雙館_午茶預估(現場表)", FMT_INT, "sum"),                                 # O
-        ("站前午茶實際來客", "站前_午茶實際來客", FMT_INT, "sum"),                                         # P
-        ("主題午茶實際來客", "主題_午茶實際來客", FMT_INT, "sum"),                                         # Q
-        ("合計午茶實際來客", lambda r: f"=P{r}+Q{r}", FMT_INT, "sum"),                                    # R
-        ("午茶到餐率(%)", lambda r: f"=IF(O{r}>0,R{r}/O{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(O{tr}>0,R{tr}/O{tr},0)"), # S (加權！)
-        ("4FHH實際來客", "4FHH實際來客", FMT_INT, "sum"),                                                 # T
-        ("站前早餐營收", "站前_早餐營收", FMT_MONEY, "sum"),                                              # U
-        ("主題早餐營收", "主題_早餐營收", FMT_MONEY, "sum"),                                              # V
-        ("合計早餐營收", lambda r: f"=U{r}+V{r}", FMT_MONEY, "sum"),                                      # W
-        ("站前午茶營收", "站前_午茶營收", FMT_MONEY, "sum"),                                              # X
-        ("主題午茶營收", "主題_午茶營收", FMT_MONEY, "sum"),                                              # Y
-        ("合計午茶營收", lambda r: f"=X{r}+Y{r}", FMT_MONEY, "sum"),                                      # Z
-        ("現場加購餐飲費(EIS)", "現場加購餐飲費(EIS)", FMT_MONEY, "sum"),                                 # AA
-        ("雙館餐飲認定總營收", lambda r: f"=W{r}+Z{r}" + (f"+AA{r}" if params_desc.get("include_walkin") else ""), FMT_MONEY, "sum"), # AB
-        ("雙館月房租費(EIS)", "雙館月房租費(EIS)", FMT_MONEY, "sum"),                                     # AC
-        ("雙館月總營收(EIS)", "雙館月總營收(EIS)", FMT_MONEY, "sum"),                                     # AD
-        ("含餐訂單帶動總房租", "含餐訂單帶動總房租", FMT_MONEY, "sum"),                                   # AE
-        ("早餐佔月總營收(%)", lambda r: f"=IF(AD{r}>0,W{r}/AD{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AD{tr}>0,W{tr}/AD{tr},0)"),  # AF
-        ("午茶佔月總營收(%)", lambda r: f"=IF(AD{r}>0,Z{r}/AD{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AD{tr}>0,Z{tr}/AD{tr},0)"),  # AG
-        ("餐飲佔月總營收(%)", lambda r: f"=IF(AD{r}>0,AB{r}/AD{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AD{tr}>0,AB{tr}/AD{tr},0)"), # AH
-        ("含餐撬動客房營收(%)", lambda r: f"=IF(AC{r}>0,AE{r}/AC{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AC{tr}>0,AE{tr}/AC{tr},0)"), # AI
-        ("ThePeak採購成本", "ThePeak採購成本", FMT_MONEY, "sum"),                                         # AJ
-        ("4FHH採購成本", "4FHH採購成本", FMT_MONEY, "sum"),                                               # AK
-        ("全餐飲總採購成本", lambda r: f"=AJ{r}+AK{r}", FMT_MONEY, "sum"),                                # AL
-        ("ThePeak食材成本率(%)", lambda r: f"=IF(AB{r}>0,AJ{r}/AB{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AB{tr}>0,AJ{tr}/AB{tr},0)"), # AM
-        ("ThePeak食材毛利", lambda r: f"=AB{r}-AJ{r}", FMT_MONEY, "sum"),                                 # AN
-        ("ThePeak食材投報率(%)", lambda r: f"=IF(AJ{r}>0,AN{r}/AJ{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AJ{tr}>0,AN{tr}/AJ{tr},0)"), # AO
-        ("含4FHH整體食材毛利", lambda r: f"=AB{r}-AL{r}", FMT_MONEY, "sum"),                              # AP
-        ("含4FHH整體成本率(%)", lambda r: f"=IF(AB{r}>0,AL{r}/AB{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AB{tr}>0,AL{tr}/AB{tr},0)"), # AQ
-        ("含4FHH整體投報率(%)", lambda r: f"=IF(AL{r}>0,AP{r}/AL{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AL{tr}>0,AP{tr}/AL{tr},0)"), # AR
-        ("成本資料來源", "成本資料來源", None, "1-10月會計總帳 + 11月日報暫結"),                            # AS
+        ("月份", "月份", None, "label"),                                                                 # A (1)
+        ("站前含早訂單(筆)", "站前_含早訂單(筆)", FMT_INT, u_st["bf_orders_unique"]),                      # B (2)
+        ("主題含早訂單(筆)", "主題_含早訂單(筆)", FMT_INT, u_th["bf_orders_unique"]),                      # C (3)
+        ("合計含早訂單(筆)", lambda r: f"=B{r}+C{r}", FMT_INT, lambda tr, sr, er: f"=B{tr}+C{tr}"),       # D (4)
+        ("合計含早間夜(房晚)", "合計_含早間夜(房晚)", FMT_INT, "sum"),                                     # E (5)
+        ("站前含午茶訂單(筆)", "站前_含午茶訂單(筆)", FMT_INT, u_st["at_orders_unique"]),                  # F (6)
+        ("主題含午茶訂單(筆)", "主題_含午茶訂單(筆)", FMT_INT, u_th["at_orders_unique"]),                  # G (7)
+        ("合計含午茶訂單(筆)", lambda r: f"=F{r}+G{r}", FMT_INT, lambda tr, sr, er: f"=F{tr}+G{tr}"),     # H (8)
+        ("合計含午茶間夜(房晚)", "合計_含午茶間夜(房晚)", FMT_INT, "sum"),                                 # I (9)
+        ("雙館早餐預估(現場表)", "雙館_早餐預估(現場表)", FMT_INT, "sum"),                                 # J (10)
+        ("站前早餐實際來客", "站前_早餐實際來客", FMT_INT, "sum"),                                         # K (11)
+        ("主題早餐實際來客", "主題_早餐實際來客", FMT_INT, "sum"),                                         # L (12)
+        ("合計早餐實際來客", lambda r: f"=K{r}+L{r}", FMT_INT, "sum"),                                    # M (13)
+        ("早餐到餐率(%)", lambda r: f"=IF(J{r}>0,M{r}/J{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(J{tr}>0,M{tr}/J{tr},0)"), # N (14)
+        ("雙館午茶預估(現場表)", "雙館_午茶預估(現場表)", FMT_INT, "sum"),                                 # O (15)
+        ("站前午茶實際來客", "站前_午茶實際來客", FMT_INT, "sum"),                                         # P (16)
+        ("主題午茶實際來客", "主題_午茶實際來客", FMT_INT, "sum"),                                         # Q (17)
+        ("合計午茶實際來客", lambda r: f"=P{r}+Q{r}", FMT_INT, "sum"),                                    # R (18)
+        ("午茶到餐率(%)", lambda r: f"=IF(O{r}>0,R{r}/O{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(O{tr}>0,R{tr}/O{tr},0)"), # S (19)
+        ("4FHH實際來客", "4FHH實際來客", FMT_INT, "sum"),                                                 # T (20)
+        ("站前早餐營收", "站前_早餐營收", FMT_MONEY, "sum"),                                              # U (21)
+        ("主題早餐營收", "主題_早餐營收", FMT_MONEY, "sum"),                                              # V (22)
+        ("①合計早餐營收", lambda r: f"=U{r}+V{r}", FMT_MONEY, "sum"),                                     # W (23)
+        ("站前午茶營收", "站前_午茶營收", FMT_MONEY, "sum"),                                              # X (24)
+        ("主題午茶營收", "主題_午茶營收", FMT_MONEY, "sum"),                                              # Y (25)
+        ("②合計午茶營收", lambda r: f"=X{r}+Y{r}", FMT_MONEY, "sum"),                                     # Z (26)
+        ("站前現場加購(F9-22)", "站前_現場加購(F9-22)", FMT_MONEY, "sum"),                                # AA (27)
+        ("主題現場加購(F9-22)", "主題_現場加購(F9-22)", FMT_MONEY, "sum"),                                # AB (28)
+        ("③現場加購餐飲營收(F9-22)", lambda r: f"=AA{r}+AB{r}", FMT_MONEY, "sum"),                        # AC (29)
+        ("雙館餐飲認定總營收(①+②+③)", lambda r: f"=W{r}+Z{r}+AC{r}", FMT_MONEY, "sum"),                   # AD (30)
+        ("雙館月房租費(EIS)", "雙館月房租費(EIS)", FMT_MONEY, "sum"),                                     # AE (31)
+        ("雙館月總營收(EIS)", "雙館月總營收(EIS)", FMT_MONEY, "sum"),                                     # AF (32)
+        ("含餐訂單帶動總房租", "含餐訂單帶動總房租", FMT_MONEY, "sum"),                                   # AG (33)
+        ("早餐佔月總營收(%)", lambda r: f"=IF(AF{r}>0,W{r}/AF{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AF{tr}>0,W{tr}/AF{tr},0)"),   # AH (34)
+        ("午茶佔月總營收(%)", lambda r: f"=IF(AF{r}>0,Z{r}/AF{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AF{tr}>0,Z{tr}/AF{tr},0)"),   # AI (35)
+        ("現場加購佔月總營收(%)", lambda r: f"=IF(AF{r}>0,AC{r}/AF{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AF{tr}>0,AC{tr}/AF{tr},0)"), # AJ (36)
+        ("餐飲佔月總營收(%)", lambda r: f"=IF(AF{r}>0,AD{r}/AF{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AF{tr}>0,AD{tr}/AF{tr},0)"), # AK (37)
+        ("含餐撬動客房營收(%)", lambda r: f"=IF(AE{r}>0,AG{r}/AE{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(AE{tr}>0,AG{tr}/AE{tr},0)"), # AL (38)
+        ("ThePeak採購成本", "ThePeak採購成本", FMT_MONEY, "sum"),                                         # AM (39)
+        ("4FHH採購成本", "4FHH採購成本", FMT_MONEY, "sum"),                                               # AN (40)
+        ("全餐飲總採購成本", lambda r: f"=AM{r}+AN{r}", FMT_MONEY, "sum"),                                # AO (41)
+        ("ThePeak食材成本率(%)", lambda r: f"=IF(AD{r}>0,AM{r}/AD{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AD{tr}>0,AM{tr}/AD{tr},0)"), # AP (42)
+        ("ThePeak食材毛利", lambda r: f"=AD{r}-AM{r}", FMT_MONEY, "sum"),                                 # AQ (43)
+        ("ThePeak食材投報率(%)", lambda r: f"=IF(AM{r}>0,AQ{r}/AM{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AM{tr}>0,AQ{tr}/AM{tr},0)"), # AR (44)
+        ("含4FHH整體食材毛利", lambda r: f"=AD{r}-AO{r}", FMT_MONEY, "sum"),                              # AS (45)
+        ("含4FHH整體成本率(%)", lambda r: f"=IF(AD{r}>0,AO{r}/AD{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AD{tr}>0,AO{tr}/AD{tr},0)"), # AT (46)
+        ("含4FHH整體投報率(%)", lambda r: f"=IF(AO{r}>0,AS{r}/AO{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AO{tr}>0,AS{tr}/AO{tr},0)"), # AU (47)
+        ("成本資料來源", "成本資料來源", None, "1-10月會計總帳 + 11月日報暫結"),                            # AV (48)
     ]
     write_monthly_sheet(
         "01_雙館月度總表與成本效益", "0F766E",
-        "2026/01–2026/11 雙館早餐 & 下午茶收益、收益比與採購成本效益總表（站前館 + 主題館）",
-        f"單含早 ${s_bf_p}/人 ｜ 行政貴賓廳 早${l_bf_p}/人 + 午${l_at_p}/人（不扣佣金）｜ 訂單合計列為全期不重複單號 ｜ 全表採用動態 Excel 公式",
+        "2026/01–2026/11 雙館早餐 & 下午茶 & 現場加購收益、收益比與採購成本效益總表（站前館 + 主題館）",
+        f"站前單含早 ${s_bf_p}/人 ｜ 行政貴賓廳 早${l_bf_p}+午${l_at_p}/人 ｜ 第 3 項獨立列示「現場加購餐飲營收 (F9-22)」｜ 公關招待 $0 ｜ 全表動態公式",
         fill_hdr_teal, tot_cols_spec, df_tot
     )
 
     # =========================================================================
-    # Sheet 2 & Sheet 3: 02_站前館月度統計 & 03_主題館月度統計 (完全對稱 35 欄 A..AI，內建 =人次×單價 公式！)
+    # Sheet 2 & Sheet 3: 02_站前館月度統計 & 03_主題館月度統計 (完全對稱 39 欄 A..AM)
     # =========================================================================
     def make_hotel_cols_spec(u_dict):
         return [
-            ("月份", "月份", None, "label"),                                                                 # A
-            ("含早餐訂單(筆)", "含早餐訂單數(筆)", FMT_INT, u_dict["bf_orders_unique"]),                       # B
-            ("含早餐間夜(房晚)", "含早餐間夜(房晚)", FMT_INT, "sum"),                                         # C
-            ("行政廳早餐人次", "行政廳早餐人次", FMT_INT, "sum"),                                             # D
-            ("單含早早餐人次", "單含早早餐人次", FMT_INT, "sum"),                                             # E
-            ("金旭早餐總人次", lambda r: f"=D{r}+E{r}", FMT_INT, "sum"),                                      # F
-            ("含午茶訂單(筆)", "含下午茶訂單數(筆)", FMT_INT, u_dict["at_orders_unique"]),                     # G
-            ("含午茶間夜(房晚)", "含下午茶間夜(房晚)", FMT_INT, "sum"),                                       # H
-            ("金旭午茶總人次", "金旭午茶總人次", FMT_INT, "sum"),                                             # I
-            ("早餐預估(現場表)", "早餐預估來客(現場表)", FMT_INT, "sum"),                                     # J
-            ("早餐實際來客數", "早餐實際來客數", FMT_INT, "sum"),                                             # K
-            ("早餐到餐率(%)", lambda r: f"=IF(J{r}>0,K{r}/J{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(J{tr}>0,K{tr}/J{tr},0)"), # L
-            ("午茶預估(現場表)", "下午茶預估來客(現場表)", FMT_INT, "sum"),                                   # M
-            ("午茶實際來客數", "下午茶實際來客數", FMT_INT, "sum"),                                           # N
-            ("午茶到餐率(%)", lambda r: f"=IF(M{r}>0,N{r}/M{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(M{tr}>0,N{tr}/M{tr},0)"), # O
-            (f"行政廳早餐營收(${l_bf_p}/人)", lambda r: f"=D{r}*{l_bf_p}", FMT_MONEY, "sum"),                  # P
-            (f"單含早早餐營收(${s_bf_p}/人)", lambda r: f"=E{r}*{s_bf_p}", FMT_MONEY, "sum"),                  # Q
-            ("早餐總營收", lambda r: f"=P{r}+Q{r}", FMT_MONEY, "sum"),                                        # R
-            (f"下午茶總營收(${l_at_p}/人)", lambda r: f"=I{r}*{l_at_p}", FMT_MONEY, "sum"),                   # S
-            ("現場加購餐飲費(EIS)", "現場加購餐飲費(EIS)", FMT_MONEY, "sum"),                                 # T
-            ("餐飲認定總營收", lambda r: f"=R{r}+S{r}" + (f"+T{r}" if params_desc.get("include_walkin") else ""), FMT_MONEY, "sum"), # U
-            ("全館月房租費(EIS)", "全館月房租費(EIS)", FMT_MONEY, "sum"),                                     # V
-            ("全館月總營收(EIS)", "全館月總營收(EIS)", FMT_MONEY, "sum"),                                     # W
-            ("含餐訂單帶動總房租", "含餐訂單帶動總房租", FMT_MONEY, "sum"),                                   # X
-            ("早餐佔全館總營收(%)", lambda r: f"=IF(W{r}>0,R{r}/W{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(W{tr}>0,R{tr}/W{tr},0)"), # Y
-            ("午茶佔全館總營收(%)", lambda r: f"=IF(W{r}>0,S{r}/W{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(W{tr}>0,S{tr}/W{tr},0)"), # Z
-            ("餐飲佔全館總營收(%)", lambda r: f"=IF(W{r}>0,U{r}/W{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(W{tr}>0,U{tr}/W{tr},0)"), # AA
-            ("含餐撬動客房營收(%)", lambda r: f"=IF(V{r}>0,X{r}/V{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(V{tr}>0,X{tr}/V{tr},0)"), # AB
-            ("ThePeak攤提成本", "ThePeak攤提成本", FMT_MONEY, "sum"),                                         # AC
-            ("4FHH攤提成本(50%)", "4FHH攤提成本(50%)", FMT_MONEY, "sum"),                                     # AD
-            ("餐飲總攤提成本", lambda r: f"=AC{r}+AD{r}", FMT_MONEY, "sum"),                                  # AE
-            ("ThePeak食材毛利", lambda r: f"=U{r}-AC{r}", FMT_MONEY, "sum"),                                  # AF
-            ("ThePeak食材投報率(%)", lambda r: f"=IF(AC{r}>0,AF{r}/AC{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AC{tr}>0,AF{tr}/AC{tr},0)"), # AG
-            ("含4FHH整體食材毛利", lambda r: f"=U{r}-AE{r}", FMT_MONEY, "sum"),                               # AH
-            ("含4FHH整體投報率(%)", lambda r: f"=IF(AE{r}>0,AH{r}/AE{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AE{tr}>0,AH{tr}/AE{tr},0)"),  # AI
+            ("月份", "月份", None, "label"),                                                                 # A (1)
+            ("含早餐訂單(筆)", "含早餐訂單數(筆)", FMT_INT, u_dict["bf_orders_unique"]),                       # B (2)
+            ("含早餐間夜(房晚)", "含早餐間夜(房晚)", FMT_INT, "sum"),                                         # C (3)
+            ("行政廳早餐人次", "行政廳早餐人次", FMT_INT, "sum"),                                             # D (4)
+            ("單含早早餐人次", "單含早早餐人次", FMT_INT, "sum"),                                             # E (5)
+            ("加購與招待早人次($0單價)", "加購與招待早餐人次($0)", FMT_INT, "sum"),                           # F (6)
+            ("金旭早餐總人次", lambda r: f"=D{r}+E{r}+F{r}", FMT_INT, "sum"),                                 # G (7)
+            ("含午茶訂單(筆)", "含下午茶訂單數(筆)", FMT_INT, u_dict["at_orders_unique"]),                     # H (8)
+            ("含午茶間夜(房晚)", "含下午茶間夜(房晚)", FMT_INT, "sum"),                                       # I (9)
+            ("行政廳午茶人次", "行政廳午茶人次", FMT_INT, "sum"),                                             # J (10)
+            ("加購與招待午人次($0單價)", "加購與招待午茶人次($0)", FMT_INT, "sum"),                           # K (11)
+            ("金旭午茶總人次", lambda r: f"=J{r}+K{r}", FMT_INT, "sum"),                                      # L (12)
+            ("早餐預估(現場表)", "早餐預估來客(現場表)", FMT_INT, "sum"),                                     # M (13)
+            ("早餐實際來客數", "早餐實際來客數", FMT_INT, "sum"),                                             # N (14)
+            ("早餐到餐率(%)", lambda r: f"=IF(M{r}>0,N{r}/M{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(M{tr}>0,N{tr}/M{tr},0)"), # O (15)
+            ("午茶預估(現場表)", "下午茶預估來客(現場表)", FMT_INT, "sum"),                                   # P (16)
+            ("午茶實際來客數", "下午茶實際來客數", FMT_INT, "sum"),                                           # Q (17)
+            ("午茶到餐率(%)", lambda r: f"=IF(P{r}>0,Q{r}/P{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(P{tr}>0,Q{tr}/P{tr},0)"), # R (18)
+            (f"行政廳早餐營收(${l_bf_p}/人)", lambda r: f"=D{r}*{l_bf_p}", FMT_MONEY, "sum"),                  # S (19)
+            (f"單含早早餐營收(${s_bf_p}/人)", lambda r: f"=E{r}*{s_bf_p}", FMT_MONEY, "sum"),                  # T (20)
+            ("①早餐總營收", lambda r: f"=S{r}+T{r}", FMT_MONEY, "sum"),                                       # U (21)
+            (f"②下午茶總營收(${l_at_p}/人)", lambda r: f"=J{r}*{l_at_p}", FMT_MONEY, "sum"),                  # V (22)
+            ("③現場加購餐飲營收(F9-22)", "現場加購餐飲營收(F9-22)", FMT_MONEY, "sum"),                        # W (23)
+            ("餐飲認定總營收(①+②+③)", lambda r: f"=U{r}+V{r}+W{r}", FMT_MONEY, "sum"),                        # X (24)
+            ("全館月房租費(EIS)", "全館月房租費(EIS)", FMT_MONEY, "sum"),                                     # Y (25)
+            ("全館月總營收(EIS)", "全館月總營收(EIS)", FMT_MONEY, "sum"),                                     # Z (26)
+            ("含餐訂單帶動總房租", "含餐訂單帶動總房租", FMT_MONEY, "sum"),                                   # AA (27)
+            ("早餐佔全館總營收(%)", lambda r: f"=IF(Z{r}>0,U{r}/Z{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(Z{tr}>0,U{tr}/Z{tr},0)"), # AB (28)
+            ("午茶佔全館總營收(%)", lambda r: f"=IF(Z{r}>0,V{r}/Z{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(Z{tr}>0,V{tr}/Z{tr},0)"), # AC (29)
+            ("現場加購佔全館總營收(%)", lambda r: f"=IF(Z{r}>0,W{r}/Z{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(Z{tr}>0,W{tr}/Z{tr},0)"), # AD (30)
+            ("餐飲佔全館總營收(%)", lambda r: f"=IF(Z{r}>0,X{r}/Z{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(Z{tr}>0,X{tr}/Z{tr},0)"), # AE (31)
+            ("含餐撬動客房營收(%)", lambda r: f"=IF(Y{r}>0,AA{r}/Y{r},0)", FMT_PCT2, lambda tr, sr, er: f"=IF(Y{tr}>0,AA{tr}/Y{tr},0)"), # AF (32)
+            ("ThePeak攤提成本", "ThePeak攤提成本", FMT_MONEY, "sum"),                                         # AG (33)
+            ("4FHH攤提成本(50%)", "4FHH攤提成本(50%)", FMT_MONEY, "sum"),                                     # AH (34)
+            ("餐飲總攤提成本", lambda r: f"=AG{r}+AH{r}", FMT_MONEY, "sum"),                                  # AI (35)
+            ("ThePeak食材毛利", lambda r: f"=X{r}-AG{r}", FMT_MONEY, "sum"),                                  # AJ (36)
+            ("ThePeak食材投報率(%)", lambda r: f"=IF(AG{r}>0,AJ{r}/AG{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AG{tr}>0,AJ{tr}/AG{tr},0)"), # AK (37)
+            ("含4FHH整體食材毛利", lambda r: f"=X{r}-AI{r}", FMT_MONEY, "sum"),                               # AL (38)
+            ("含4FHH整體投報率(%)", lambda r: f"=IF(AI{r}>0,AL{r}/AI{r},0)", FMT_PCT1, lambda tr, sr, er: f"=IF(AI{tr}>0,AL{tr}/AI{tr},0)"),  # AM (39)
         ]
 
     write_monthly_sheet(
         "02_站前館月度統計", "1E3A8A",
-        f"【站前館】2026/01–2026/11 早餐 & 下午茶月度收益、收益比與攤提成本（單含早 ${s_bf_p} / 行政廳 ${l_bf_p}+${l_at_p}）",
-        "所有營收欄位直接以 Excel 乘法公式 (=人次×單價) 運算，與分頁 05 逐筆原單明細 100% 零誤差吻合",
+        f"【站前館】2026/01–2026/11 早餐 & 下午茶 & 現場加購月度統計（單含早 ${s_bf_p} / 行政廳 ${l_bf_p}+${l_at_p} / F9-22 實收）",
+        "所有營收欄位直接以 Excel 公式運算 (=U+V+W)，供餐總人次 100% 吻合金旭附加服務報表，與分頁 05 原單明細 0 元誤差",
         fill_hdr_blue, make_hotel_cols_spec(u_st), df_st
     )
     write_monthly_sheet(
         "03_主題館月度統計", "B45309",
-        f"【主題館】2026/01–2026/11 早餐 & 下午茶月度收益、收益比與攤提成本（單含早 ${s_bf_p} / 行政廳 ${l_bf_p}+${l_at_p}）",
-        "所有營收欄位直接以 Excel 乘法公式 (=人次×單價) 運算，與分頁 06 逐筆原單明細 100% 零誤差吻合",
+        f"【主題館】2026/01–2026/11 早餐 & 下午茶 & 現場加購月度統計（行政廳 ${l_bf_p}+${l_at_p} / F9-22 實收；單含早 = 0）",
+        "主題館未販售單含早產品（單含早 = 0）；所有營收欄位以 Excel 公式運算 (=U+V+W)，與分頁 06 原單明細 0 元誤差",
         fill_hdr_amber, make_hotel_cols_spec(u_th), df_th
     )
 
     # =========================================================================
-    # Sheet 4: 04_單含早400元專項核對 (雙館所有單含早訂單一覽 + 公式驗算)
+    # Sheet 4: 04_單含早與加購招待核對 (站前單含早$400 + 雙館F9-22現場加購 + 公關招待$0)
     # =========================================================================
-    ws4 = wb.create_sheet("04_單含早400元專項核對")
+    ws4 = wb.create_sheet("04_單含早與加購招待核對")
     ws4.sheet_properties.tabColor = "5B21B6"
     df_sbf = df_ord_calc[df_ord_calc["track"] == "SINGLE_BF"].copy()
+    df_f22 = df_ord_calc[df_ord_calc["calc_f9_22_rev"] != 0].copy()
+    comp_list = meta.get("comp_orders_summary", [])
+
     style_banner(
-        ws4, 14,
-        f"【單含早訂單專項核對】一律按每人 NT${s_bf_p:,} 計算早餐營收（不扣除 OTA 佣金，100% 金旭原單可驗證）",
-        f"共 {df_sbf['rv01'].nunique() if not df_sbf.empty else 0:,} 張不重複單含早訂單 / {int(df_sbf['bf_rn'].sum()) if not df_sbf.empty else 0:,} 間夜 / {int(df_sbf['bf_pax'].sum()) if not df_sbf.empty else 0:,} 人次"
+        ws4, 15,
+        f"【特殊軌道專項核對】站前館單含早（NT${s_bf_p:,}/人）＋ 雙館現場加價購（F9-22 實收）＋ 公關招待／免費贈餐（NT$0）",
+        f"站前單含早 {df_sbf['rv01'].nunique() if not df_sbf.empty else 0:,} 筆 ({int(df_sbf['bf_pax'].sum()) if not df_sbf.empty else 0:,} 人次；主題館 0 筆) ｜ 雙館 F9-22 現場加購 NT${int(df_f22['calc_f9_22_rev'].sum()):,} ｜ 公關招待/免費贈餐 {len(comp_list)} 筆 ($0)"
     )
+
+    r_cur = 4
     if not df_sbf.empty:
-        ws4.cell(4, 1, f"一、按「館別 × 銷售通路 × 房型」單含早訂單彙總（每人固定 NT${s_bf_p:,}）").font = font_sec
+        ws4.cell(r_cur, 1, f"一、【站前館單含早訂單】按「銷售通路 × 房型」彙總（每人固定 NT${s_bf_p:,}；主題館無單含早產品 = 0 筆）").font = font_sec
+        r_cur += 1
         agg_hdrs = ["館別", "銷售平台(通路)", "通路計價類別", "原始房型", "不重複訂單(筆)", "含早間夜(房晚)", "早餐總人次", "認定單價(NT$)", "單含早總營收(公式)"]
         for j, h in enumerate(agg_hdrs, 1):
-            c = ws4.cell(5, j, h)
+            c = ws4.cell(r_cur, j, h)
             c.font = font_hdr
             c.fill = fill_hdr_purple
             c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             c.border = border_cell
-        ws4.row_dimensions[5].height = 26
+        ws4.row_dimensions[r_cur].height = 26
+        r_cur += 1
+        agg_first = r_cur
 
-        r_cur = 6
         for (h_nm, ch, basis, rt), g in df_sbf.groupby(["hotel", "ch_group", "rate_basis", "orig_rt"]):
             vals = [
                 h_nm, ch, BASIS_ZH_MAP.get(basis, basis), rt,
@@ -735,7 +770,7 @@ def build_owner_excel_bytes(
         ws4.cell(r_cur, 5).number_format = FMT_INT
         for j in (6, 7, 9):
             cl = get_column_letter(j)
-            c = ws4.cell(r_cur, j, f"=SUM({cl}6:{cl}{r_cur-1})")
+            c = ws4.cell(r_cur, j, f"=SUM({cl}{agg_first}:{cl}{r_cur-1})")
             c.font = font_tot
             c.number_format = FMT_INT if j <= 7 else FMT_MONEY
         ws4.cell(r_cur, 8, s_bf_p).font = font_tot
@@ -743,74 +778,144 @@ def build_owner_excel_bytes(
         for j in range(1, 10):
             ws4.cell(r_cur, j).fill = fill_tot
             ws4.cell(r_cur, j).border = border_tot
+        r_cur += 2
 
-        # 區塊 B：逐筆單含早服務明細（附底部 SUM 合計列！）
-        det_start = r_cur + 2
-        ws4.cell(det_start, 1, "二、單含早逐筆服務明細（每一列皆對應金旭單號 RV01，營收欄為 =人數×單價 公式）").font = font_sec
+    # 區塊二：雙館 F9-22 現場加價購逐筆實收核對
+    if not df_f22.empty:
+        ws4.cell(r_cur, 1, "二、【現場加購餐飲營收 (F9 登錄 >> 22 餐飲費)】逐筆實收帳務核對（100% 吻合金旭 EIS03 餐飲費，不重複計價 HTHP）").font = font_sec
+        r_cur += 1
+        f22_hdrs = ["館別", "月份", "入帳日期(FX02)", "金旭單號(RV01)", "入住日", "退房日", "房號", "旅客姓名", "房型", "原訂專案(AC11)", "F9-22實收金額(NT$)"]
+        for j, h in enumerate(f22_hdrs, 1):
+            c = ws4.cell(r_cur, j, h)
+            c.font = font_hdr
+            c.fill = fill_hdr_teal
+            c.alignment = Alignment(horizontal="center", vertical="center")
+            c.border = border_cell
+        ws4.row_dimensions[r_cur].height = 25
+        r_cur += 1
+        f22_first = r_cur
+        for rec in df_f22.itertuples(index=False):
+            vals = [
+                rec.hotel, rec.ym, rec.service_date, str(rec.rv01), rec.ci_date, rec.co_date,
+                str(rec.room_no or ""), rec.guest_name, rec.cur_rt or rec.orig_rt, rec.ac11, int(rec.calc_f9_22_rev)
+            ]
+            for j, v in enumerate(vals, 1):
+                c = ws4.cell(r_cur, j, v)
+                c.font = font_body
+                c.border = border_cell
+                if j == 11:
+                    c.number_format = FMT_MONEY
+            r_cur += 1
+        ws4.cell(r_cur, 1, "現場加購 (F9-22) 實收總計").font = font_tot
+        c_f22_sum = ws4.cell(r_cur, 11, f"=SUM(K{f22_first}:K{r_cur-1})")
+        c_f22_sum.font = font_tot
+        c_f22_sum.number_format = FMT_MONEY
+        for j in range(1, 12):
+            ws4.cell(r_cur, j).fill = fill_tot
+            ws4.cell(r_cur, j).border = border_tot
+        r_cur += 2
+
+    # 區塊三：雙館公關招待／免費贈餐 ($0) 備查清單
+    if comp_list:
+        ws4.cell(r_cur, 1, f"三、【公關招待／轉介免費贈餐（營收認列 NT$0）】備查清單（共 {len(comp_list)} 張單，保留 HTHP 供餐人次對齊金旭報表）").font = font_sec
+        r_cur += 1
+        cp_hdrs = ["館別", "金旭單號(RV01)", "入住日", "退房日", "房型", "銷售通路", "原訂專案(AC11)", "旅客姓名", "早餐總人次", "午茶總人次", "認定營收", "招待/贈餐原因分類"]
+        for j, h in enumerate(cp_hdrs, 1):
+            c = ws4.cell(r_cur, j, h)
+            c.font = font_hdr
+            c.fill = fill_hdr_amber
+            c.alignment = Alignment(horizontal="center", vertical="center")
+            c.border = border_cell
+        ws4.row_dimensions[r_cur].height = 25
+        r_cur += 1
+        cp_first = r_cur
+        for cp in comp_list:
+            vals = [
+                cp["hotel"], str(cp["rv01"]), cp["ci_date"], cp["co_date"], cp["rt"], cp["ch_group"],
+                cp["ac11"], cp["guest_name"], int(cp["bf_pax"]), int(cp["at_pax"]), 0, cp["reason"]
+            ]
+            for j, v in enumerate(vals, 1):
+                c = ws4.cell(r_cur, j, v)
+                c.font = font_body
+                c.border = border_cell
+                if j in (9, 10):
+                    c.number_format = FMT_INT
+                elif j == 11:
+                    c.number_format = FMT_MONEY
+            r_cur += 1
+        ws4.cell(r_cur, 1, "公關招待/免費贈餐合計").font = font_tot
+        for j in (9, 10, 11):
+            cl = get_column_letter(j)
+            c = ws4.cell(r_cur, j, f"=SUM({cl}{cp_first}:{cl}{r_cur-1})")
+            c.font = font_tot
+            c.number_format = FMT_INT if j <= 10 else FMT_MONEY
+        for j in range(1, 13):
+            ws4.cell(r_cur, j).fill = fill_tot
+            ws4.cell(r_cur, j).border = border_tot
+        r_cur += 2
+
+    # 區塊四：站前館單含早逐筆服務明細
+    if not df_sbf.empty:
+        ws4.cell(r_cur, 1, f"四、【站前館單含早訂單】逐筆服務明細（每一列對應金旭單號 RV01，營收欄為 =人數×${s_bf_p} 公式）").font = font_sec
+        r_cur += 1
         det_hdrs = [
             "館別", "月份", "服務日期(用餐日)", "金旭單號(RV01)", "入住日(CI)", "退房日(CO)", "旅客姓名",
             "原始房型", "金旭專案(AC11)", "銷售通路", "通路類別", "含早間夜", "早餐人數", "認定單價", "單含早早餐營收"
         ]
-        # 調整標題橫幅為 15 欄
-        ws4.unmerge_cells("A1:N1")
-        ws4.unmerge_cells("A2:N2")
-        ws4.merge_cells("A1:O1")
-        ws4.merge_cells("A2:O2")
-
         for j, h in enumerate(det_hdrs, 1):
-            c = ws4.cell(det_start + 1, j, h)
+            c = ws4.cell(r_cur, j, h)
             c.font = font_hdr
             c.fill = fill_hdr_slate
             c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             c.border = border_cell
-        ws4.row_dimensions[det_start + 1].height = 26
-
-        dr_first = det_start + 2
-        dr = dr_first
+        ws4.row_dimensions[r_cur].height = 26
+        r_cur += 1
+        dr_first = r_cur
         for rec in df_sbf.itertuples(index=False):
             row_vals = [
                 rec.hotel, rec.ym, rec.service_date, str(rec.rv01), rec.ci_date, rec.co_date, rec.guest_name,
                 rec.orig_rt, rec.ac11, rec.ch_group, BASIS_ZH_MAP.get(rec.rate_basis, rec.rate_basis),
-                int(rec.bf_rn), int(rec.bf_pax), s_bf_p, f"=M{dr}*N{dr}"
+                int(rec.bf_rn), int(rec.bf_pax), s_bf_p, f"=M{r_cur}*N{r_cur}"
             ]
             for j, v in enumerate(row_vals, 1):
-                c = ws4.cell(dr, j, v)
+                c = ws4.cell(r_cur, j, v)
                 c.font = font_body
                 c.border = border_cell
                 if j in (12, 13):
                     c.number_format = FMT_INT
                 elif j in (14, 15):
                     c.number_format = FMT_MONEY
-            dr += 1
+            r_cur += 1
 
-        ws4.cell(dr, 1, "單含早明細合計").font = font_tot
+        ws4.cell(r_cur, 1, "單含早明細合計").font = font_tot
         for j in (12, 13, 15):
             cl = get_column_letter(j)
-            c = ws4.cell(dr, j, f"=SUM({cl}{dr_first}:{cl}{dr-1})")
+            c = ws4.cell(r_cur, j, f"=SUM({cl}{dr_first}:{cl}{r_cur-1})")
             c.font = font_tot
             c.number_format = FMT_INT if j <= 13 else FMT_MONEY
         for j in range(1, 16):
-            ws4.cell(dr, j).fill = fill_tot
-            ws4.cell(dr, j).border = border_tot
-        ws4.freeze_panes = "A6"
-        auto_width(ws4, min_w=10, max_w=26)
+            ws4.cell(r_cur, j).fill = fill_tot
+            ws4.cell(r_cur, j).border = border_tot
+
+    auto_width(ws4, min_w=10, max_w=28)
 
     # =========================================================================
-    # Sheet 5 & 6: 雙館含餐訂單明細（100% 金旭 RV01 原單 + 每列真實 =人數×單價 公式！）
+    # Sheet 5 & 6: 雙館含餐訂單明細 (24 欄 A..X，每列 =人數×單價 + F9-22 公式！)
     # =========================================================================
     def write_order_detail_sheet(sheet_name, hotel_name):
         ws = wb.create_sheet(sheet_name)
         ws.sheet_properties.tabColor = "475569"
         sub = df_ord_calc[df_ord_calc["hotel"] == hotel_name].copy()
         hdrs = [
-            "月份", "服務日期(用餐日)", "金旭單號(RV01)", "入住(CI)", "退房(CO)", "狀態", "房號", "旅客姓名",
-            "原始房型", "實際房型", "金旭專案(AC11)", "銷售通路", "訂單類別",
-            "含早間夜", "含午間夜", "早餐人數", "早餐單價", "認定早餐營收", "午茶人數", "午茶單價", "認定午茶營收", "當日餐飲營收合計", "歸屬含餐房租"
+            "月份", "服務/入帳日", "金旭單號(RV01)", "入住(CI)", "退房(CO)", "狀態", "房號", "旅客姓名",
+            "原始房型", "實際房型", "金旭專案(AC11)", "銷售通路", "四軌訂單類別",
+            "含早間夜", "含午間夜", "早餐人數", "早餐單價", "①認定早餐營收",
+            "午茶人數", "午茶單價", "②認定午茶營收", "③現場加購(F9-22)", "當日餐飲營收合計", "歸屬含餐房租"
         ]
         style_banner(
             ws, len(hdrs),
-            f"【{hotel_name}】2026/01–2026/11 含早餐 & 含下午茶逐筆服務稽核底稿（100% 金旭 HT2000 HTHP 原單）",
-            f"共 {len(sub):,} 筆服務明細 / {sub['rv01'].nunique() if not sub.empty else 0:,} 張不重複訂房單號 ｜ 每列內建 =人數×單價 公式，底部 SUM 與月度表 100% 零誤差吻合"
+            f"【{hotel_name}】2026/01–2026/11 含早餐 & 含下午茶 & F9-22 現場加購逐筆稽核底稿（100% 金旭原單）",
+            f"共 {len(sub):,} 筆明細 / {sub['rv01'].nunique() if not sub.empty else 0:,} 張不重複單號 ｜ 每列內建 =人數×單價 與 =①+②+③ 公式，底部 SUM 與月度表 100% 零誤差吻合"
         )
         for j, h in enumerate(hdrs, 1):
             c = ws.cell(4, j, h)
@@ -824,26 +929,27 @@ def build_owner_excel_bytes(
         for rec in sub.itertuples(index=False):
             bf_u = int(rec.calc_bf_unit) if int(rec.bf_pax) > 0 else 0
             at_u = int(rec.calc_at_unit) if int(rec.at_pax) > 0 else 0
+            f22_v = int(rec.calc_f9_22_rev)
             vals = [
                 rec.ym, rec.service_date, str(rec.rv01), rec.ci_date, rec.co_date, rec.rv_status, str(rec.room_no or ""), rec.guest_name,
                 rec.orig_rt, rec.cur_rt, rec.ac11, rec.ch_group, rec.track_label,
                 int(rec.bf_rn), int(rec.at_rn),
                 int(rec.bf_pax), bf_u, f"=P{r_num}*Q{r_num}",
                 int(rec.at_pax), at_u, f"=S{r_num}*T{r_num}",
-                f"=R{r_num}+U{r_num}", float(rec.room_rev)
+                f22_v, f"=R{r_num}+U{r_num}+V{r_num}", float(rec.room_rev)
             ]
             for j, v in enumerate(vals, 1):
                 c = ws.cell(r_num, j, v)
                 c.font = font_body
                 if j in (14, 15, 16, 19):
                     c.number_format = FMT_INT
-                elif j in (17, 18, 20, 21, 22, 23):
+                elif j in (17, 18, 20, 21, 22, 23, 24):
                     c.number_format = FMT_MONEY
             r_num += 1
 
         ws.cell(r_num, 1, f"{hotel_name} 明細合計").font = font_tot
         ws.cell(r_num, 3, f"不重複 {sub['rv01'].nunique():,} 筆").font = font_tot
-        for j in (14, 15, 16, 18, 19, 21, 22, 23):
+        for j in (14, 15, 16, 18, 19, 21, 22, 23, 24):
             cl = get_column_letter(j)
             c = ws.cell(r_num, j, f"=SUM({cl}5:{cl}{r_num-1})" if r_num > 5 else 0)
             c.font = font_tot
@@ -853,7 +959,7 @@ def build_owner_excel_bytes(
             ws.cell(r_num, j).border = border_tot
         ws.freeze_panes = "D5"
         ws.auto_filter.ref = f"A4:{get_column_letter(len(hdrs))}{max(4, r_num-1)}"
-        widths = [10, 14, 13, 12, 12, 7, 8, 18, 10, 10, 26, 15, 23, 10, 10, 10, 10, 14, 10, 10, 14, 15, 14]
+        widths = [10, 14, 13, 12, 12, 7, 8, 18, 10, 10, 26, 15, 24, 10, 10, 10, 10, 14, 10, 10, 14, 15, 16, 14]
         for idx_w, w in enumerate(widths, 1):
             ws.column_dimensions[get_column_letter(idx_w)].width = w
 
@@ -979,7 +1085,7 @@ def build_owner_excel_bytes(
     c_hh_tot = ws8.cell(r8, 13, f"=IF('01_雙館月度總表與成本效益'!T16>0,D{r8}/'01_雙館月度總表與成本效益'!T16,0)")
     c_hh_tot.font = font_tot
     c_hh_tot.number_format = FMT_MONEY1
-    ws8.cell(r8, 14, "='01_雙館月度總表與成本效益'!AQ16").font = font_tot
+    ws8.cell(r8, 14, "='01_雙館月度總表與成本效益'!AT16").font = font_tot
     ws8.cell(r8, 14).number_format = FMT_PCT1
     ws8.cell(r8, 15, "1-10月會計總帳 + 11月日報暫結").font = font_tot
     for j in range(1, 16):
@@ -991,7 +1097,6 @@ def build_owner_excel_bytes(
         df_p2["amount"] = pd.to_numeric(df_p2["amount"], errors="coerce").fillna(0.0)
         df_p2["supplier"] = df_p2["supplier"].fillna("—").replace("", "—")
 
-        # 區塊二：供應商採購金額統計排行
         r8 += 2
         ws8.cell(r8, 1, "二、2026/01–2026/11 餐飲供應商採購金額統計排行（The Peak & 4FHH）").font = font_sec
         r8 += 1
@@ -1037,7 +1142,6 @@ def build_owner_excel_bytes(
                 ws8.cell(r8, j).border = border_tot
             r8 += 1
 
-        # 區塊三：各單位前 25 大採購品項統計
         for unit_code, unit_lbl in [("THE_PEAK", "37F The Peak"), ("4FHH", "4F Happy Hour")]:
             r8 += 2
             ws8.cell(r8, 1, f"三、【{unit_lbl}】前 25 大採購品項支出排行").font = font_sec
@@ -1074,7 +1178,6 @@ def build_owner_excel_bytes(
                         c.number_format = FMT_PCT1
                 r8 += 1
 
-    # 區塊四：金旭內控稽核備查（11 筆專案寫行政廳但 HTHP 未掛餐）
     alerts = meta.get("missing_hthp_alerts", [])
     if alerts:
         r8 += 2
@@ -1103,7 +1206,7 @@ def build_owner_excel_bytes(
     auto_width(ws8, min_w=12, max_w=34)
 
     # =========================================================================
-    # Sheet 9: 09_採購成本逐筆明細 (3,366 筆原始採購單據，100% 可驗證！)
+    # Sheet 9: 09_採購成本逐筆明細 (3,366 筆原始採購單據)
     # =========================================================================
     ws9 = wb.create_sheet("09_採購成本逐筆明細")
     ws9.sheet_properties.tabColor = "7C2D12"
@@ -1111,7 +1214,7 @@ def build_owner_excel_bytes(
     style_banner(
         ws9, len(pur_hdrs),
         "2026/01–2026/11 餐飲採購成本逐筆原始單據底稿（37F The Peak & 4F Happy Hour）",
-        f"共 {len(df_pur) if df_pur is not None else 0:,} 筆採購明細 ｜ 底部 SUM 合計與分頁 01 及分頁 08 完全吻合"
+        f"共 {len(df_pur) if df_pur is not None else 0:,} 筆採購明細 ｜ 底部 SUM 合計對齊分頁 01 及分頁 08"
     )
     for j, h in enumerate(pur_hdrs, 1):
         c = ws9.cell(4, j, h)
@@ -1171,7 +1274,7 @@ def _kpi_card_html(title, value, sub_html, accent_color):
 
 
 def render_fnb_roi_analytics():
-    """主入口：渲染 2026/01–2026/11 雙館早餐 & 下午茶收益與成本統計專案頁面 (v2 定案版)。"""
+    """主入口：渲染 2026/01–2026/11 雙館早餐 & 下午茶收益與成本統計專案頁面 (v3 四軌定案終極版)。"""
     meta, df_ord, df_pur = load_fnb_roi_snapshot()
 
     as_of_str = meta.get("as_of", "尚未建立快照") if meta else "尚未建立快照"
@@ -1183,13 +1286,13 @@ def render_fnb_roi_analytics():
             🥐 專案：2026/01–2026/11 雙館早餐 & 下午茶收益與成本統計分析
         </div>
         <div style="font-size:13px; color:#cbd5e1; margin-top:6px;">
-            <b>站前館 × 主題館 雙館獨立分列＋合計</b> ｜ 定案口徑：<b>單含早 $400/人、行政貴賓廳 早$250 + 午$250/人（不扣佣金）</b> ｜ 100% 金旭 HTHP 原單可驗證 ｜ 完整呈現 The Peak + 4FHH 採購成本 ｜ 快照時間：{as_of_str}
+            <b>站前館 × 主題館 雙館獨立分列＋合計</b> ｜ 定案四軌：<b>站前單含早 $400/人、行政貴賓廳 早$250+午$250/人、現場加購 F9-22 實收獨立列示、公關招待 $0</b> ｜ 完整呈現 The Peak + 4FHH 採購成本 ｜ 快照時間：{as_of_str}
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    if meta is None or df_ord.empty or "service_date" not in df_ord.columns:
-        st.warning("⚠️ 尚未載入 v2 定案版快照，請點擊下方按鈕更新。")
+    if meta is None or df_ord.empty or "f9_22_rev" not in df_ord.columns:
+        st.warning("⚠️ 尚未載入 v3 四軌定案版快照，請點擊下方按鈕更新。")
         if st.button("🔄 立即從金旭 PMS 與 Google Sheets 建立驗證快照（區網專用）", type="primary"):
             with st.spinner("正在唯讀抽取雙館金旭與 Google Sheets 數據..."):
                 try:
@@ -1202,28 +1305,24 @@ def render_fnb_roi_analytics():
                     st.error(f"抽取失敗（請確認位於飯店區網環境）：{e}")
         return
 
-    with st.expander("⚙️ 計價參數與成本攤提設定（預設已鎖定：單含早 $400 / 行政廳 早$250+午$250，不扣佣金）", expanded=False):
+    with st.expander("⚙️ 計價參數與成本攤提設定（預設已鎖定：站前單含早 $400 / 行政廳 早$250+午$250 / 現場加購 F9-22 獨立列示 / 公關招待 $0）", expanded=False):
         c_p1, c_p2, c_p3 = st.columns([1.2, 1.3, 1.3])
         with c_p1:
-            st.markdown("**單含早訂單定價（不扣佣金）**")
-            single_bf = st.number_input("單含早早餐單價 (NT$/人)", min_value=0, max_value=2000, value=400, step=10, key="fnb_v2_sbf")
-            include_walkin = st.checkbox(
-                "併入金旭 EIS 現場加購「餐飲費」（雙館 1-11月 $100,010）",
-                value=False,
-                key="fnb_v2_walkin",
-            )
+            st.markdown("**站前館單含早定價（不扣佣金；主題館無此產品=0）**")
+            single_bf = st.number_input("站前單含早單價 (NT$/人)", min_value=0, max_value=2000, value=400, step=10, key="fnb_v3_sbf")
+            st.caption("💡 現場加購（`F9>>22 餐飲費`）已獨立列為月表第 3 項營收；公關招待保留人次、營收計 $0。")
         with c_p2:
             st.markdown("**行政貴賓廳訂單定價（不扣佣金）**")
-            lounge_bf = st.number_input("行政貴賓廳－早餐單價 (NT$/人)", min_value=0, max_value=2000, value=250, step=10, key="fnb_v2_lbf")
-            lounge_at = st.number_input("行政貴賓廳－下午茶單價 (NT$/人)", min_value=0, max_value=2000, value=250, step=10, key="fnb_v2_lat")
-            st.caption(f"💡 雙人房 1 天：早 ${lounge_bf*2:,} + 午 ${lounge_at*2:,} = **${(lounge_bf+lounge_at)*2:,}**")
+            lounge_bf = st.number_input("行政貴賓廳－早餐單價 (NT$/人)", min_value=0, max_value=2000, value=250, step=10, key="fnb_v3_lbf")
+            lounge_at = st.number_input("行政貴賓廳－下午茶單價 (NT$/人)", min_value=0, max_value=2000, value=250, step=10, key="fnb_v3_lat")
+            st.caption(f"💡 退房日僅有早餐同單歸戶按 ${lounge_bf:,}/人計算。")
         with c_p3:
             st.markdown("**雙館採購成本分攤與快照同步**")
             k_val = st.slider(
-                "午茶相對早餐單客成本權重 (k)", min_value=0.2, max_value=1.0, value=0.6, step=0.05, key="fnb_v2_k",
+                "午茶相對早餐單客成本權重 (k)", min_value=0.2, max_value=1.0, value=0.6, step=0.05, key="fnb_v3_k",
                 help="The Peak 採購成本按雙館實際來客加權分攤（預設午茶單客成本為早餐之 0.6 倍）；4FHH 固定 50/50 雙館均分。"
             )
-            if st.button("🔄 區網重拉金旭 & Sheets 快照", use_container_width=True, key="fnb_v2_refresh"):
+            if st.button("🔄 區網重拉金旭 & Sheets 快照", use_container_width=True, key="fnb_v3_refresh"):
                 with st.spinner("唯讀重拉雙館金旭 HT2000 與 Google Sheets 中..."):
                     try:
                         import fnb_roi_extractor
@@ -1240,7 +1339,6 @@ def render_fnb_roi_analytics():
         single_bf_price=int(single_bf),
         lounge_bf_price=int(lounge_bf),
         lounge_at_price=int(lounge_at),
-        include_walkin_fnb=include_walkin,
         k_af_weight=float(k_val),
     )
 
@@ -1248,7 +1346,6 @@ def render_fnb_roi_analytics():
         "single_bf": int(single_bf),
         "lounge_bf": int(lounge_bf),
         "lounge_at": int(lounge_at),
-        "include_walkin": include_walkin,
         "k_val": float(k_val),
     }
 
@@ -1256,6 +1353,7 @@ def render_fnb_roi_analytics():
     tot_fnb_rev = int(df_tot["雙館餐飲認定總營收"].sum())
     tot_bf_rev = int(df_tot["合計_早餐營收"].sum())
     tot_at_rev = int(df_tot["合計_午茶營收"].sum())
+    tot_f9_22_rev = int(df_tot["現場加購餐飲營收(F9-22)"].sum())
     st_fnb_rev = int(df_st["餐飲認定總營收"].sum())
     th_fnb_rev = int(df_th["餐飲認定總營收"].sum())
 
@@ -1290,7 +1388,7 @@ def render_fnb_roi_analytics():
     k1.markdown(_kpi_card_html(
         "💰 雙館 1–11 月餐飲認定總營收",
         f"NT$ {tot_fnb_rev:,}",
-        f"🥐 早餐 <b>${tot_bf_rev:,}</b> ｜ 🍰 午茶 <b>${tot_at_rev:,}</b><br>"
+        f"① 早 <b>${tot_bf_rev:,}</b> ＋ ② 午 <b>${tot_at_rev:,}</b> ＋ ③ 加購 <b>${tot_f9_22_rev:,}</b><br>"
         f"🏢 站前 <b>${st_fnb_rev:,}</b> ｜ 🎪 主題 <b>${th_fnb_rev:,}</b>",
         "#2563eb"
     ), unsafe_allow_html=True)
@@ -1322,7 +1420,7 @@ def render_fnb_roi_analytics():
         "📊 雙館總覽與月度收益比",
         "🏢 站前館 vs 🎪 主題館（分館獨立）",
         "💰 餐飲採購成本深度統計 (Peak & 4FHH)",
-        "🔎 單含早 $400 專項 & 金旭原單查核",
+        "🔎 單含早 $400 / F9-22 加購 / 原單查核",
         "📥 一鍵下載業主 Excel (10分頁)",
     ])
 
@@ -1330,7 +1428,7 @@ def render_fnb_roi_analytics():
     # TAB 1: 雙館總覽與月度收益比
     # =========================================================================
     with tab1:
-        st.subheader("📊 2026/01–2026/11 雙館餐飲營收、採購成本與收益比走勢")
+        st.subheader("📊 2026/01–2026/11 雙館三大餐飲營收（早＋午＋現場加購）、採購成本與收益比走勢")
         c_ch1, c_ch2 = st.columns(2)
         with c_ch1:
             fig1 = go.Figure()
@@ -1338,14 +1436,15 @@ def render_fnb_roi_analytics():
             fig1.add_trace(go.Bar(name="主題早餐營收", x=df_tot["月份"], y=df_tot["主題_早餐營收"], marker_color="#60a5fa"))
             fig1.add_trace(go.Bar(name="站前午茶營收", x=df_tot["月份"], y=df_tot["站前_午茶營收"], marker_color="#f59e0b"))
             fig1.add_trace(go.Bar(name="主題午茶營收", x=df_tot["月份"], y=df_tot["主題_午茶營收"], marker_color="#fcd34d"))
+            fig1.add_trace(go.Bar(name="雙館現場加購 (F9-22)", x=df_tot["月份"], y=df_tot["現場加購餐飲營收(F9-22)"], marker_color="#10b981"))
             fig1.add_trace(go.Scatter(name="37F The Peak 採購成本", x=df_tot["月份"], y=df_tot["ThePeak採購成本"],
                                       mode="lines+markers", line=dict(color="#ef4444", width=3)))
             fig1.add_trace(go.Scatter(name="Peak + 4FHH 總採購成本", x=df_tot["月份"], y=df_tot["全餐飲總採購成本"],
                                       mode="lines+markers", line=dict(color="#7c3aed", width=3, dash="dot")))
             fig1.update_layout(
-                barmode="stack", title="月度餐飲認定營收（分館分餐期）vs 採購成本",
+                barmode="stack", title="月度餐飲認定營收（早＋午＋F9-22加購）vs 採購成本",
                 yaxis_title="金額 (NT$)", height=400, hovermode="x unified",
-                legend=dict(orientation="h", yanchor="bottom", y=-0.35, x=0)
+                legend=dict(orientation="h", yanchor="bottom", y=-0.38, x=0)
             )
             st.plotly_chart(fig1, use_container_width=True)
 
@@ -1365,7 +1464,7 @@ def render_fnb_roi_analytics():
                 yaxis2=dict(title="佔全館總營收 (%)", overlaying="y", side="right",
                             range=[0, max(5.0, float(df_tot["餐飲合計佔總營收(%)"].max()) * 1.4)]),
                 height=400, hovermode="x unified",
-                legend=dict(orientation="h", yanchor="bottom", y=-0.35, x=0)
+                legend=dict(orientation="h", yanchor="bottom", y=-0.38, x=0)
             )
             st.plotly_chart(fig2, use_container_width=True)
 
@@ -1373,7 +1472,7 @@ def render_fnb_roi_analytics():
         disp_cols_tot = [
             "月份", "合計_含早訂單(筆)", "合計_含早間夜(房晚)", "合計_含午茶訂單(筆)", "合計_含午茶間夜(房晚)",
             "合計_早餐實際來客", "早餐到餐率(%)", "合計_午茶實際來客", "午茶到餐率(%)", "4FHH實際來客",
-            "合計_早餐營收", "合計_午茶營收", "雙館餐飲認定總營收",
+            "合計_早餐營收", "合計_午茶營收", "現場加購餐飲營收(F9-22)", "雙館餐飲認定總營收",
             "雙館月總營收(EIS)", "餐飲合計佔總營收(%)", "含餐撬動客房營收(%)",
             "ThePeak採購成本", "4FHH採購成本", "全餐飲總採購成本",
             "含4FHH整體食材毛利", "ThePeak食材投報率(%)", "含4FHH整體投報率(%)", "成本資料來源"
@@ -1384,7 +1483,7 @@ def render_fnb_roi_analytics():
         sum_row["合計_含早訂單(筆)"] = u_st_bf + u_th_bf
         sum_row["合計_含午茶訂單(筆)"] = u_st_at + u_th_at
         for c in ["合計_含早間夜(房晚)", "合計_含午茶間夜(房晚)", "合計_早餐實際來客", "合計_午茶實際來客", "4FHH實際來客",
-                  "合計_早餐營收", "合計_午茶營收", "雙館餐飲認定總營收", "雙館月總營收(EIS)",
+                  "合計_早餐營收", "合計_午茶營收", "現場加購餐飲營收(F9-22)", "雙館餐飲認定總營收", "雙館月總營收(EIS)",
                   "ThePeak採購成本", "4FHH採購成本", "全餐飲總採購成本", "含4FHH整體食材毛利"]:
             sum_row[c] = int(df_tot[c].sum())
         tot_bf_e = int(df_tot["雙館_早餐預估(現場表)"].sum())
@@ -1412,8 +1511,8 @@ def render_fnb_roi_analytics():
         })
         st.dataframe(df_tot_show.style.format(fmt_tot), use_container_width=True, hide_index=True)
         st.caption(
-            f"📌 註：合計列「訂單(筆)」為 1–11 月全期不重複訂房單號總數（站前含早 **{u_st_bf:,}** + 主題含早 **{u_th_bf:,}** = **{u_st_bf+u_th_bf:,} 筆**）；"
-            f"所有毛利與投報率均為「食材與耗材採購毛利／投報率（未含人事薪資與水電）」。"
+            f"📌 註：`雙館餐飲認定總營收 = 合計_早餐營收 + 合計_午茶營收 + 現場加購餐飲營收(F9-22)`；"
+            f"合計列「訂單(筆)」為 1–11 月全期不重複單號（站前 **{u_st_bf:,}** + 主題 **{u_th_bf:,}** = **{u_st_bf+u_th_bf:,} 筆**）。"
         )
 
     # =========================================================================
@@ -1432,10 +1531,10 @@ def render_fnb_roi_analytics():
         def _render_hotel_table(df_h, h_title, u_dict):
             st.markdown(f"#### {h_title}")
             cols = [
-                "月份", "含早餐訂單數(筆)", "含早餐間夜(房晚)", "行政廳早餐人次", "單含早早餐人次", "金旭早餐總人次",
-                "含下午茶訂單數(筆)", "含下午茶間夜(房晚)", "金旭午茶總人次",
+                "月份", "含早餐訂單數(筆)", "含早餐間夜(房晚)", "行政廳早餐人次", "單含早早餐人次", "加購與招待早餐人次($0)", "金旭早餐總人次",
+                "含下午茶訂單數(筆)", "含下午茶間夜(房晚)", "行政廳午茶人次", "加購與招待午茶人次($0)", "金旭午茶總人次",
                 "早餐實際來客數", "早餐到餐率(%)", "下午茶實際來客數", "下午茶到餐率(%)",
-                "行政廳早餐營收", "單含早早餐營收", "早餐總營收", "下午茶總營收", "餐飲認定總營收",
+                "行政廳早餐營收", "單含早早餐營收", "早餐總營收", "下午茶總營收", "現場加購餐飲營收(F9-22)", "餐飲認定總營收",
                 "全館月總營收(EIS)", "餐飲總營收佔月總營收(%)", "含餐訂單撬動客房營收佔比(%)",
                 "ThePeak攤提成本", "4FHH攤提成本(50%)", "餐飲總攤提成本", "含4FHH整體食材毛利", "含4FHH整體投報率(%)"
             ]
@@ -1466,9 +1565,9 @@ def render_fnb_roi_analytics():
             })
             st.dataframe(dshow.style.format(fm), use_container_width=True, hide_index=True)
 
-        _render_hotel_table(df_st, f"🏢 站前館 2026/01–2026/11 獨立月度統計（行政廳早 ${lounge_bf} / 單含早 ${single_bf} / 午茶 ${lounge_at}）", meta["unique_order_totals"]["站前館"])
+        _render_hotel_table(df_st, f"🏢 站前館 2026/01–2026/11 獨立月度統計（行政廳早 ${lounge_bf} / 單含早 ${single_bf} / 午茶 ${lounge_at} / F9-22 實收）", meta["unique_order_totals"]["站前館"])
         st.divider()
-        _render_hotel_table(df_th, f"🎪 主題館 2026/01–2026/11 獨立月度統計（行政廳早 ${lounge_bf} / 單含早 ${single_bf} / 午茶 ${lounge_at}）", meta["unique_order_totals"]["主題館"])
+        _render_hotel_table(df_th, f"🎪 主題館 2026/01–2026/11 獨立月度統計（行政廳早 ${lounge_bf} / 午茶 ${lounge_at} / F9-22 實收；單含早 = 0）", meta["unique_order_totals"]["主題館"])
 
     # =========================================================================
     # TAB 3: 餐飲採購成本深度統計 (37F The Peak & 4FHH)
@@ -1579,34 +1678,59 @@ def render_fnb_roi_analytics():
                 st.dataframe(qp.head(300), use_container_width=True, hide_index=True)
 
     # =========================================================================
-    # TAB 4: 單含早 $400 專項核對 & 金旭原單即時反查
+    # TAB 4: 單含早 $400 / F9-22 現場加購 / 公關招待 $0 & 金旭原單查核
     # =========================================================================
     with tab4:
-        st.subheader(f"🔎 單含早訂單（每人 NT${single_bf:,}）專項統計 & 金旭原單 RV01 即時反查")
+        st.subheader(f"🔎 四軌專項統計（站前單含早 ${single_bf:,} ／ F9-22 現場加購 ／ 公關招待 $0）& 金旭原單即時反查")
+        col_sp1, col_sp2 = st.columns(2)
         df_sbf = df_ord_calc[df_ord_calc["track"] == "SINGLE_BF"].copy()
-        if not df_sbf.empty:
-            s_agg = df_sbf.groupby(["hotel", "ym"], as_index=False).agg(
-                不重複訂單筆數=("rv01", "nunique"),
-                含早間夜數=("bf_rn", "sum"),
-                單含早總人次=("bf_pax", "sum"),
-                單含早早餐營收=("calc_bf_single_rev", "sum"),
-            ).rename(columns={"hotel": "館別", "ym": "月份"})
-            st.markdown(f"#### 1️⃣ 單含早訂單逐月統計（驗證公式：`單含早總人次 × ${single_bf:,} = 單含早早餐營收`）")
-            st.dataframe(
-                s_agg.style.format({
-                    "不重複訂單筆數": "{:,.0f}", "含早間夜數": "{:,.0f}",
-                    "單含早總人次": "{:,.0f}", "單含早早餐營收": "NT$ {:,.0f}",
-                }),
-                use_container_width=True, hide_index=True
-            )
+        with col_sp1:
+            st.markdown(f"#### 1️⃣ 站前館單含早逐月統計（`人次 × ${single_bf:,}`；主題館 = 0）")
+            if not df_sbf.empty:
+                s_agg = df_sbf.groupby(["hotel", "ym"], as_index=False).agg(
+                    不重複訂單筆數=("rv01", "nunique"),
+                    含早間夜數=("bf_rn", "sum"),
+                    單含早總人次=("bf_pax", "sum"),
+                    單含早早餐營收=("calc_bf_single_rev", "sum"),
+                ).rename(columns={"hotel": "館別", "ym": "月份"})
+                st.dataframe(
+                    s_agg.style.format({
+                        "不重複訂單筆數": "{:,.0f}", "含早間夜數": "{:,.0f}",
+                        "單含早總人次": "{:,.0f}", "單含早早餐營收": "NT$ {:,.0f}",
+                    }),
+                    use_container_width=True, hide_index=True
+                )
+
+        with col_sp2:
+            st.markdown("#### 2️⃣ 雙館現場加購 (F9-22) 逐月實收對帳（100% 吻合 EIS03）")
+            df_f22 = df_ord_calc[df_ord_calc["calc_f9_22_rev"] != 0].copy()
+            if not df_f22.empty:
+                f22_agg = df_f22.groupby(["hotel", "ym"], as_index=False).agg(
+                    加購單號數=("rv01", "nunique"),
+                    現場加購實收=("calc_f9_22_rev", "sum"),
+                ).rename(columns={"hotel": "館別", "ym": "月份"})
+                st.dataframe(
+                    f22_agg.style.format({"加購單號數": "{:,.0f}", "現場加購實收": "NT$ {:,.0f}"}),
+                    use_container_width=True, hide_index=True
+                )
+
+        comp_list = meta.get("comp_orders_summary", [])
+        if comp_list:
+            with st.expander(f"🎁 檢視雙館「公關招待／轉介免費贈餐（營收認列 NT$ 0）」明細（共 {len(comp_list)} 張單，保留 HTHP 人次對帳）", expanded=False):
+                df_cp = pd.DataFrame(comp_list).rename(columns={
+                    "hotel": "館別", "rv01": "金旭單號", "ci_date": "入住日", "co_date": "退房日",
+                    "rt": "房型", "ac11": "原專案", "ch_group": "通路", "guest_name": "旅客",
+                    "bf_pax": "早餐總人次", "at_pax": "午茶總人次", "reason": "招待/贈餐原因分類"
+                })
+                st.dataframe(df_cp, use_container_width=True, hide_index=True)
 
         st.divider()
-        st.markdown("#### 2️⃣ 雙館金旭全部含餐訂單即時反查（輸入訂房單號 RV01 / 旅客姓名 / 房型）")
-        sc1, sc2, sc3, sc4 = st.columns([1.0, 1.0, 1.2, 1.5])
+        st.markdown("#### 3️⃣ 雙館金旭全部含餐／加購訂單即時反查（輸入訂房單號 RV01 / 旅客姓名 / 房型）")
+        sc1, sc2, sc3, sc4 = st.columns([0.9, 0.9, 1.4, 1.5])
         q_hotel = sc1.selectbox("館別", ["全部", "站前館", "主題館"], key="fnb_q_h")
         q_ym = sc2.selectbox("服務月份", ["全部"] + TARGET_MONTHS, key="fnb_q_m")
-        q_tr = sc3.selectbox("訂單類別", ["全部", "行政貴賓廳(早$250+午$250)", "單含早訂單(早$400)"], key="fnb_q_tr")
-        q_kw = sc4.text_input("搜尋單號 (RV01) / 旅客姓名 / 房型", placeholder="例如：99524 或 DF", key="fnb_q_kw").strip()
+        q_tr = sc3.selectbox("四軌訂單類別", ["全部", "行政貴賓廳(早$250+午$250)", "單含早訂單(早$400)", "現場加價購(F9-22實收)", "公關招待/免費贈餐($0)"], key="fnb_q_tr")
+        q_kw = sc4.text_input("搜尋單號 (RV01) / 旅客姓名 / 房型", placeholder="例如：71981、69186、95827", key="fnb_q_kw").strip()
 
         q_df = df_ord_calc.copy()
         if q_hotel != "全部":
@@ -1617,6 +1741,10 @@ def render_fnb_roi_analytics():
             q_df = q_df[q_df["track"] == "LOUNGE_PKG"]
         elif "單含早" in q_tr:
             q_df = q_df[q_df["track"] == "SINGLE_BF"]
+        elif "現場加價購" in q_tr:
+            q_df = q_df[(q_df["track"] == "WALKIN_F9_22") | (q_df["calc_f9_22_rev"] != 0)]
+        elif "公關招待" in q_tr:
+            q_df = q_df[q_df["track"] == "COMP_FREE"]
         if q_kw:
             mask = (
                 q_df["rv01"].astype(str).str.contains(q_kw, case=False, na=False) |
@@ -1627,19 +1755,22 @@ def render_fnb_roi_analytics():
             q_df = q_df[mask]
 
         st.caption(
-            f"符合條件共 **{len(q_df):,}** 筆服務明細（不重複單號 **{q_df['rv01'].nunique():,}** 筆）｜ "
-            f"早餐人次 **{int(q_df['bf_pax'].sum()):,}** → 早餐營收 **NT$ {int(q_df['calc_bf_rev'].sum()):,}** ｜ "
-            f"午茶人次 **{int(q_df['at_pax'].sum()):,}** → 午茶營收 **NT$ {int(q_df['calc_at_rev'].sum()):,}**"
+            f"符合共 **{len(q_df):,}** 筆明細（不重複單號 **{q_df['rv01'].nunique():,}** 筆）｜ "
+            f"早 **{int(q_df['bf_pax'].sum()):,}** 人次 → **NT$ {int(q_df['calc_bf_rev'].sum()):,}** ｜ "
+            f"午 **{int(q_df['at_pax'].sum()):,}** 人次 → **NT$ {int(q_df['calc_at_rev'].sum()):,}** ｜ "
+            f"F9-22 加購 **NT$ {int(q_df['calc_f9_22_rev'].sum()):,}**"
         )
         st.dataframe(
             q_df.head(250)[[
                 "hotel", "service_date", "rv01", "ci_date", "co_date", "guest_name", "orig_rt", "ac11",
-                "ch_group", "track_label", "bf_pax", "calc_bf_unit", "calc_bf_rev", "at_pax", "calc_at_unit", "calc_at_rev"
+                "ch_group", "track_label", "bf_pax", "calc_bf_unit", "calc_bf_rev",
+                "at_pax", "calc_at_unit", "calc_at_rev", "calc_f9_22_rev"
             ]].rename(columns={
-                "hotel": "館別", "service_date": "服務日期", "rv01": "金旭單號", "ci_date": "入住日", "co_date": "退房日",
-                "guest_name": "旅客", "orig_rt": "房型", "ac11": "金旭專案", "ch_group": "通路", "track_label": "訂單類別",
+                "hotel": "館別", "service_date": "服務/入帳日", "rv01": "金旭單號", "ci_date": "入住日", "co_date": "退房日",
+                "guest_name": "旅客", "orig_rt": "房型", "ac11": "金旭專案", "ch_group": "通路", "track_label": "四軌類別",
                 "bf_pax": "早餐人數", "calc_bf_unit": "早單價", "calc_bf_rev": "早餐營收",
                 "at_pax": "午茶人數", "calc_at_unit": "午單價", "calc_at_rev": "午茶營收",
+                "calc_f9_22_rev": "F9-22現場加購",
             }),
             use_container_width=True, hide_index=True
         )
@@ -1648,34 +1779,34 @@ def render_fnb_roi_analytics():
     # TAB 5: 一鍵下載業主稽核版 Excel (10 分頁)
     # =========================================================================
     with tab5:
-        st.subheader("📥 一鍵下載業主專用 Excel 報表（10 分頁營收＋成本雙向可驗證工作簿）")
+        st.subheader("📥 一鍵下載業主專用 Excel 報表（10 分頁四軌營收＋成本雙向可驗證工作簿）")
         st.success(
-            f"✅ **100% 透明公式、零黑箱**：第一頁 `00_導覽與口徑說明` 白話說明每個分頁用途；"
-            f"所有月度表與原單明細（站前 {int((df_ord_calc['hotel']=='站前館').sum()):,} 筆、主題 {int((df_ord_calc['hotel']=='主題館').sum()):,} 筆、採購 {len(df_pur):,} 筆）"
-            f"全部內建 Excel `=人數×單價` 與 `=SUM(...)` 公式，業主或會計隨便點任一格都能直接驗算！"
+            f"✅ **100% 透明公式、零黑箱、零雙重認列**：第一頁 `00_導覽與口徑說明` 白話說明每個分頁用途；"
+            f"三大營收（早餐＋下午茶＋現場加購 F9-22）獨立列示相加；公關招待保留人次、營收計 $0；"
+            f"所有月度表與原單明細（站前 {int((df_ord_calc['hotel']=='站前館').sum()):,} 筆、主題 {int((df_ord_calc['hotel']=='主題館').sum()):,} 筆、採購 {len(df_pur):,} 筆）全部內建 Excel 公式！"
         )
 
         preview_guide = pd.DataFrame([
-            {"分頁": "00_導覽與口徑說明", "頁籤色": "🟦 深藍", "內容定位": "封面總結論 KPI（公式連動總表）＋ 10 個分頁白話指南 ＋ 定案計價規則"},
-            {"分頁": "01_雙館月度總表與成本效益", "頁籤色": "🟩 翠綠", "內容定位": "2026/01–11 雙館合併主表：訂單筆數/房晚、實際來客、早/午營收、月營收收益比、Peak+4FHH成本與毛利"},
-            {"分頁": "02_站前館月度統計", "頁籤色": "🟦 靛藍", "內容定位": f"站前館獨立月表：內建 =行政廳早人次×${lounge_bf}、=單含早人次×${single_bf}、站前收益比與攤提成本"},
-            {"分頁": "03_主題館月度統計", "頁籤色": "🟧 琥珀", "內容定位": f"主題館獨立月表：內建 =人數×單價 公式、主題館收益比與攤提成本"},
-            {"分頁": "04_單含早400元專項核對", "頁籤色": "🟪 紫羅蘭", "內容定位": f"全部單含早訂單（每人 ${single_bf}）按通路×房型彙總與逐筆單號 =人數×${single_bf} 驗算"},
-            {"分頁": "05_站前館含餐訂單明細", "頁籤色": "⬜ 鐵灰", "內容定位": f"站前館全部 {int((df_ord_calc['hotel']=='站前館').sum()):,} 筆金旭服務原單 (RV01)，每列內建乘法公式，底部 SUM 100% 吻合 02 表"},
-            {"分頁": "06_主題館含餐訂單明細", "頁籤色": "⬜ 鐵灰", "內容定位": f"主題館全部 {int((df_ord_calc['hotel']=='主題館').sum()):,} 筆金旭服務原單 (RV01)，每列內建乘法公式，底部 SUM 100% 吻合 03 表"},
+            {"分頁": "00_導覽與口徑說明", "頁籤色": "🟦 深藍", "內容定位": "封面總結論 KPI（公式連動總表）＋ 10 個分頁白話指南 ＋ 四軌計價規則"},
+            {"分頁": "01_雙館月度總表與成本效益", "頁籤色": "🟩 翠綠", "內容定位": "2026/01–11 雙館合併主表：訂單筆數/房晚、實際來客、三大營收(早+午+F9-22)、收益比、成本與毛利"},
+            {"分頁": "02_站前館月度統計", "頁籤色": "🟦 靛藍", "內容定位": f"站前館獨立月表：=行政廳早×${lounge_bf}、=單含早×${single_bf}、F9-22現場加購實收、招待人次($0)"},
+            {"分頁": "03_主題館月度統計", "頁籤色": "🟧 琥珀", "內容定位": f"主題館獨立月表：=行政廳早/午×${lounge_bf}、F9-22現場加購實收、招待人次($0)；單含早為 0"},
+            {"分頁": "04_單含早與加購招待核對", "頁籤色": "🟪 紫羅蘭", "內容定位": f"站前單含早(${single_bf})彙總與明細 ＋ 雙館 F9-22 現場加購逐筆實收($100,010) ＋ 公關招待($0)備查"},
+            {"分頁": "05_站前館含餐訂單明細", "頁籤色": "⬜ 鐵灰", "內容定位": f"站前館全部 {int((df_ord_calc['hotel']=='站前館').sum()):,} 筆金旭原單 (RV01)，每列內建公式，底部 SUM 100% 吻合 02 表"},
+            {"分頁": "06_主題館含餐訂單明細", "頁籤色": "⬜ 鐵灰", "內容定位": f"主題館全部 {int((df_ord_calc['hotel']=='主題館').sum()):,} 筆金旭原單 (RV01)，每列內建公式，底部 SUM 100% 吻合 03 表"},
             {"分頁": "07_每日實際來客明細", "頁籤色": "🟨 金黃", "內容定位": f"f&b_report 2026/01/01–11/30 共 {len(meta.get('daily_guests', []))} 天雙館預估 vs 實際來客與 4FHH 來客"},
             {"分頁": "08_餐飲成本統計分析", "頁籤色": "🟥 珊瑚紅", "內容定位": "The Peak + 4FHH 每月採購與雙館分攤、單客食材成本、供應商排行、前 25 大品項排行"},
-            {"分頁": "09_採購成本逐筆明細", "頁籤色": "🟫 深棕", "內容定位": f"2026/01–11 共 {len(df_pur):,} 筆 The Peak + 4FHH 原始採購單據明細，底部 SUM 100% 吻合 01/08 表"},
+            {"分頁": "09_採購成本逐筆明細", "頁籤色": "🟫 深棕", "內容定位": f"2026/01–11 共 {len(df_pur):,} 筆 The Peak + 4FHH 原始採購單據明細，底部 SUM 對齊 01/08 表"},
         ])
         st.dataframe(preview_guide, use_container_width=True, hide_index=True)
 
-        cache_key = f"v2_{meta.get('as_of','')}_{single_bf}_{lounge_bf}_{lounge_at}_{include_walkin}_{k_val}"
+        cache_key = f"v3_{meta.get('as_of','')}_{single_bf}_{lounge_bf}_{lounge_at}_{k_val}"
         if st.session_state.get("_fnb_roi_excel_key") != cache_key:
             st.session_state["_fnb_roi_excel_bytes"] = None
 
         col_dl1, col_dl2 = st.columns([1, 2])
-        if col_dl1.button("⚙️ 產生業主稽核版 Excel (10分頁)", type="primary", use_container_width=True, key="fnb_v2_gen_xl"):
-            with st.spinner("正在編寫 10 分頁動態公式工作簿（含雙館訂單原單與 3,366 筆採購原單）..."):
+        if col_dl1.button("⚙️ 產生業主稽核版 Excel (10分頁)", type="primary", use_container_width=True, key="fnb_v3_gen_xl"):
+            with st.spinner("正在編寫 10 分頁動態公式工作簿（含雙館四軌原單與 3,366 筆採購原單）..."):
                 st.session_state["_fnb_roi_excel_bytes"] = build_owner_excel_bytes(
                     meta=meta,
                     df_st=df_st,
