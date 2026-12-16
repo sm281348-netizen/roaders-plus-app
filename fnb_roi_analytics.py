@@ -1221,6 +1221,541 @@ def build_owner_excel_bytes(
     return buf.getvalue()
 
 
+def build_owner_slim_excel_bytes(
+    meta: dict,
+    df_tot: pd.DataFrame,
+    df_cost: pd.DataFrame,
+    df_ord_calc: pd.DataFrame,
+    df_pur: pd.DataFrame,
+    params_desc: dict,
+) -> bytes:
+    """
+    產出「業主精簡底稿版」5 分頁 Excel 工作簿（僅保留原 05、06、07、08 四大核心分頁 ＋ 全新規劃專屬封面）：
+    - 00_封面與分頁導覽（專為此 4 大分頁重新規劃之白話導覽、全期核心數據動態公式總覽與口徑說明）
+    - 01_站前館含餐訂單明細（原 05 分頁：站前館全部金旭有效計費原單 RV01 與公式）
+    - 02_主題館含餐訂單明細（原 06 分頁：主題館全部金旭有效計費原單 RV01 與公式）
+    - 03_每日實際來客明細（原 07 分頁：334 天雙館早/午茶預估 vs 實際來客與 4FHH 來客）
+    - 04_餐飲成本統計分析（原 08 分頁：The Peak & 4FHH 月度分攤、單客成本、供應商與前 25 大品項排行）
+    所有跨分頁公式 100% 自洽連動（無任何外部或已刪除分頁參照）。
+    """
+    wb = Workbook()
+    font_title = Font(name="微軟正黑體", size=14, bold=True, color="FFFFFF")
+    font_sub = Font(name="微軟正黑體", size=10, italic=True, color="E2E8F0")
+    font_sec = Font(name="微軟正黑體", size=11, bold=True, color="1E293B")
+    font_hdr = Font(name="微軟正黑體", size=10, bold=True, color="FFFFFF")
+    font_body = Font(name="微軟正黑體", size=10, color="0F172A")
+    font_bold = Font(name="微軟正黑體", size=10, bold=True, color="0F172A")
+    font_tot = Font(name="微軟正黑體", size=10, bold=True, color="1E3A8A")
+    font_note = Font(name="微軟正黑體", size=9, color="475569")
+
+    fill_navy = PatternFill("solid", fgColor="0F172A")
+    fill_hdr_blue = PatternFill("solid", fgColor="1E3A8A")
+    fill_hdr_teal = PatternFill("solid", fgColor="0F766E")
+    fill_hdr_amber = PatternFill("solid", fgColor="B45309")
+    fill_hdr_slate = PatternFill("solid", fgColor="334155")
+    fill_hdr_red = PatternFill("solid", fgColor="991B1B")
+    fill_zebra = PatternFill("solid", fgColor="F8FAFC")
+    fill_tot = PatternFill("solid", fgColor="DBEAFE")
+    fill_warn = PatternFill("solid", fgColor="FEF3C7")
+    fill_ok = PatternFill("solid", fgColor="DCFCE7")
+
+    thin_side = Side(style="thin", color="CBD5E1")
+    med_top = Side(style="medium", color="1E3A8A")
+    border_cell = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+    border_tot = Border(left=thin_side, right=thin_side, top=med_top, bottom=med_top)
+
+    FMT_INT = "#,##0"
+    FMT_MONEY = "$#,##0"
+    FMT_MONEY1 = "$#,##0.0"
+    FMT_PCT1 = "0.0%"
+
+    s_bf_p = int(params_desc["single_bf"])
+    l_bf_p = int(params_desc["lounge_bf"])
+    l_at_p = int(params_desc["lounge_at"])
+
+    def style_banner(ws, max_col, title_text, sub_text):
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=max_col)
+        ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=max_col)
+        c1 = ws.cell(1, 1, title_text)
+        c1.font = font_title
+        c1.fill = fill_navy
+        c1.alignment = Alignment(horizontal="left", vertical="center", indent=1)
+        c2 = ws.cell(2, 1, sub_text)
+        c2.font = font_sub
+        c2.fill = fill_navy
+        c2.alignment = Alignment(horizontal="left", vertical="center", indent=1)
+        ws.row_dimensions[1].height = 28
+        ws.row_dimensions[2].height = 20
+
+    def auto_width(ws, min_w=10, max_w=40):
+        for col_cells in ws.columns:
+            col_idx = col_cells[0].column
+            max_len = 0
+            for cell in col_cells[2:]:
+                val = cell.value
+                if val is None or (isinstance(val, str) and val.startswith("=")):
+                    continue
+                s = str(val)
+                w = sum(2 if ord(ch) > 127 else 1 for ch in s)
+                if w > max_len:
+                    max_len = w
+            ws.column_dimensions[get_column_letter(col_idx)].width = max(min_w, min(max_w, max_len + 3))
+
+    # 先保留第一個工作表作為封面，待 01~04 分頁寫入取得精準合計列號後回填封面公式
+    ws0 = wb.active
+    ws0.title = "00_封面與分頁導覽"
+    ws0.sheet_properties.tabColor = "1E3A8A"
+
+    # =========================================================================
+    # 分頁 01 & 02：雙館含餐訂單明細（原 05、06 分頁）
+    # =========================================================================
+    def write_slim_order_sheet(sheet_name, hotel_name):
+        ws = wb.create_sheet(sheet_name)
+        ws.sheet_properties.tabColor = "475569"
+        sub = df_ord_calc[df_ord_calc["hotel"] == hotel_name].copy()
+        hdrs = [
+            "月份", "服務/入帳日", "金旭單號(RV01)", "入住(CI)", "退房(CO)", "狀態", "房號", "旅客姓名",
+            "原始房型", "實際房型", "金旭專案(AC11)", "銷售通路", "三軌訂單類別",
+            "含早間夜", "含午間夜", "早餐人數", "早餐單價", "①認定早餐營收",
+            "午茶人數", "午茶單價", "②認定午茶營收", "③現場加購(F9-22)", "當日餐飲營收合計", "歸屬含餐房租"
+        ]
+        style_banner(
+            ws, len(hdrs),
+            f"【{hotel_name}】2026/01–2026/11 含早餐 & 含下午茶 & F9-22 現場加購逐筆稽核底稿（100% 金旭有效計費原單）",
+            f"共 {len(sub):,} 筆明細 / {sub['rv01'].nunique() if not sub.empty else 0:,} 張不重複單號（已剔除小鹿/國旅與所有招待單）｜ 每列內建 =人數×單價 與 =①+②+③ 公式，底部 SUM 自動連動至封面總覽表"
+        )
+        for j, h in enumerate(hdrs, 1):
+            c = ws.cell(4, j, h)
+            c.font = font_hdr
+            c.fill = fill_hdr_slate
+            c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            c.border = border_cell
+        ws.row_dimensions[4].height = 26
+
+        r_num = 5
+        for rec in sub.itertuples(index=False):
+            bf_u = int(rec.calc_bf_unit) if int(rec.bf_pax) > 0 else 0
+            at_u = int(rec.calc_at_unit) if int(rec.at_pax) > 0 else 0
+            f22_v = int(rec.calc_f9_22_rev)
+            vals = [
+                rec.ym, rec.service_date, str(rec.rv01), rec.ci_date, rec.co_date, rec.rv_status, str(rec.room_no or ""), rec.guest_name,
+                rec.orig_rt, rec.cur_rt, rec.ac11, rec.ch_group, rec.track_label,
+                int(rec.bf_rn), int(rec.at_rn),
+                int(rec.bf_pax), bf_u, f"=P{r_num}*Q{r_num}",
+                int(rec.at_pax), at_u, f"=S{r_num}*T{r_num}",
+                f22_v, f"=R{r_num}+U{r_num}+V{r_num}", float(rec.room_rev)
+            ]
+            for j, v in enumerate(vals, 1):
+                c = ws.cell(r_num, j, v)
+                c.font = font_body
+                if j in (14, 15, 16, 19):
+                    c.number_format = FMT_INT
+                elif j in (17, 18, 20, 21, 22, 23, 24):
+                    c.number_format = FMT_MONEY
+            r_num += 1
+
+        ws.cell(r_num, 1, f"{hotel_name} 明細合計").font = font_tot
+        ws.cell(r_num, 3, f"不重複 {sub['rv01'].nunique():,} 筆").font = font_tot
+        for j in (14, 15, 16, 18, 19, 21, 22, 23, 24):
+            cl = get_column_letter(j)
+            c = ws.cell(r_num, j, f"=SUM({cl}5:{cl}{r_num-1})" if r_num > 5 else 0)
+            c.font = font_tot
+            c.number_format = FMT_INT if j in (14, 15, 16, 19) else FMT_MONEY
+        for j in range(1, len(hdrs) + 1):
+            ws.cell(r_num, j).fill = fill_tot
+            ws.cell(r_num, j).border = border_tot
+        ws.freeze_panes = "D5"
+        ws.auto_filter.ref = f"A4:{get_column_letter(len(hdrs))}{max(4, r_num-1)}"
+        widths = [10, 14, 13, 12, 12, 7, 8, 18, 10, 10, 26, 15, 24, 10, 10, 10, 10, 14, 10, 10, 14, 15, 16, 14]
+        for idx_w, w in enumerate(widths, 1):
+            ws.column_dimensions[get_column_letter(idx_w)].width = w
+
+        u_bf = int(sub[sub["bf_pax"] > 0]["rv01"].nunique()) if not sub.empty else 0
+        u_at = int(sub[sub["at_pax"] > 0]["rv01"].nunique()) if not sub.empty else 0
+        return r_num, len(sub), u_bf, u_at
+
+    r_st_tot, len_st, u_st_bf, u_st_at = write_slim_order_sheet("01_站前館含餐訂單明細", "站前館")
+    r_th_tot, len_th, u_th_bf, u_th_at = write_slim_order_sheet("02_主題館含餐訂單明細", "主題館")
+
+    # =========================================================================
+    # 分頁 03：每日實際來客明細（原 07 分頁）
+    # =========================================================================
+    ws_dg = wb.create_sheet("03_每日實際來客明細")
+    ws_dg.sheet_properties.tabColor = "CA8A04"
+    dg_list = meta.get("daily_guests", [])
+    style_banner(
+        ws_dg, 13,
+        "2026/01/01–2026/11/30 現場每日實際來客數核對底稿（Google Sheets f&b_report）",
+        f"共 {len(dg_list)} 天完整紀錄（雙館早餐、雙館下午茶預估 vs 實際來客與 4F Happy Hour 實際來客）"
+    )
+    g_hdrs = [
+        "日期", "月份", "站前早預估", "站前早實際", "主題早預估", "主題早實際", "合計早實際",
+        "站前午預估", "站前午實際", "主題午預估", "主題午實際", "合計午實際", "4FHH實際來客"
+    ]
+    for j, h in enumerate(g_hdrs, 1):
+        c = ws_dg.cell(4, j, h)
+        c.font = font_hdr
+        c.fill = fill_hdr_amber
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = border_cell
+    ws_dg.row_dimensions[4].height = 24
+
+    r_dg = 5
+    for d in dg_list:
+        vals = [
+            d["date"], d["ym"],
+            d["st_bf_est"], d["st_bf_act"], d["th_bf_est"], d["th_bf_act"], f"=D{r_dg}+F{r_dg}",
+            d["st_af_est"], d["st_af_act"], d["th_af_est"], d["th_af_act"], f"=I{r_dg}+K{r_dg}",
+            d["hh_act"]
+        ]
+        for j, v in enumerate(vals, 1):
+            c = ws_dg.cell(r_dg, j, v)
+            c.font = font_body
+            if j >= 3:
+                c.number_format = FMT_INT
+        r_dg += 1
+
+    r_dg_tot = r_dg
+    ws_dg.cell(r_dg_tot, 1, "全期合計").font = font_tot
+    for j in range(3, 14):
+        cl = get_column_letter(j)
+        c = ws_dg.cell(r_dg_tot, j, f"=SUM({cl}5:{cl}{r_dg_tot-1})" if r_dg_tot > 5 else 0)
+        c.font = font_tot
+        c.number_format = FMT_INT
+    for j in range(1, 14):
+        ws_dg.cell(r_dg_tot, j).fill = fill_tot
+        ws_dg.cell(r_dg_tot, j).border = border_tot
+    ws_dg.freeze_panes = "C5"
+    auto_width(ws_dg, min_w=11, max_w=16)
+
+    # =========================================================================
+    # 分頁 04：餐飲成本統計分析（原 08 分頁；公式 100% 自洽連動分頁 01、02、03）
+    # =========================================================================
+    ws_c = wb.create_sheet("04_餐飲成本統計分析")
+    ws_c.sheet_properties.tabColor = "991B1B"
+    pur_cnt = len(df_pur) if df_pur is not None else 0
+    style_banner(
+        ws_c, 15,
+        "2026/01–2026/11 餐飲採購成本統計總覽（37F The Peak & 4F Happy Hour）",
+        f"1-10 月取自官方會計總帳 (purchase_data 含稅小計)，11 月取自現場每日採購日報暫結（共彙總 {pur_cnt:,} 筆採購單據）；4FHH 無販售價值故僅統計採購與單客成本"
+    )
+    ws_c.cell(4, 1, "一、每月採購成本、雙館攤提與單客平均食材成本統計").font = font_sec
+    c_hdrs = [
+        "月份", "ThePeak採購成本", "Peak單據數", "4FHH採購成本(純成本)", "4FHH單據數", "全餐飲總採購支出",
+        "站前Peak攤提", "主題Peak攤提", "站前4FHH攤提", "主題4FHH攤提",
+        "早餐單客成本(CB)", "午茶單客成本(CA)", "4FHH單客平均成本", "ThePeak食材成本率(%)", "成本資料來源"
+    ]
+    for j, h in enumerate(c_hdrs, 1):
+        c = ws_c.cell(5, j, h)
+        c.font = font_hdr
+        c.fill = fill_hdr_red
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c.border = border_cell
+    ws_c.row_dimensions[5].height = 28
+
+    rc_row = 6
+    for idx_c, (_, rc) in enumerate(df_cost.iterrows()):
+        vals = [
+            rc["月份"], rc["ThePeak採購成本"], rc["ThePeak單據筆數"], rc["4FHH採購成本(純成本無營收)"], rc["4FHH單據筆數"],
+            f"=B{rc_row}+D{rc_row}",
+            rc["站前_Peak攤提"], rc["主題_Peak攤提"], rc["站前_4FHH攤提"], rc["主題_4FHH攤提"],
+            rc["早餐單客食材成本(CB)"], rc["午茶單客食材成本(CA)"], rc["4FHH單客平均成本"],
+            rc["ThePeak食材成本率(%)"] / 100.0, rc["成本資料來源"]
+        ]
+        for j, v in enumerate(vals, 1):
+            c = ws_c.cell(rc_row, j, v)
+            c.font = font_body
+            c.border = border_cell
+            if j in (2, 4, 6, 7, 8, 9, 10):
+                c.number_format = FMT_MONEY
+            elif j in (3, 5):
+                c.number_format = FMT_INT
+            elif j in (11, 12, 13):
+                c.number_format = FMT_MONEY1
+            elif j == 14:
+                c.number_format = FMT_PCT1
+            if idx_c % 2 == 1:
+                c.fill = fill_zebra
+        rc_row += 1
+
+    r_c_tot = rc_row
+    ws_c.cell(r_c_tot, 1, "1-11月成本合計").font = font_tot
+    for j in (2, 3, 4, 5, 6, 7, 8, 9, 10):
+        cl = get_column_letter(j)
+        c = ws_c.cell(r_c_tot, j, f"=SUM({cl}6:{cl}{r_c_tot-1})")
+        c.font = font_tot
+        c.number_format = FMT_INT if j in (3, 5) else FMT_MONEY
+    k_w = float(params_desc.get("k_val", 0.6))
+    c_cb_tot = ws_c.cell(
+        r_c_tot, 11,
+        f"=IF(('03_每日實際來客明細'!G{r_dg_tot}+{k_w}*'03_每日實際來客明細'!L{r_dg_tot})>0,"
+        f"B{r_c_tot}/('03_每日實際來客明細'!G{r_dg_tot}+{k_w}*'03_每日實際來客明細'!L{r_dg_tot}),0)"
+    )
+    c_cb_tot.font = font_tot
+    c_cb_tot.number_format = FMT_MONEY1
+    c_ca_tot = ws_c.cell(r_c_tot, 12, f"=K{r_c_tot}*{k_w}")
+    c_ca_tot.font = font_tot
+    c_ca_tot.number_format = FMT_MONEY1
+    c_hh_tot = ws_c.cell(r_c_tot, 13, f"=IF('03_每日實際來客明細'!M{r_dg_tot}>0,D{r_c_tot}/'03_每日實際來客明細'!M{r_dg_tot},0)")
+    c_hh_tot.font = font_tot
+    c_hh_tot.number_format = FMT_MONEY1
+    c_cr_tot = ws_c.cell(
+        r_c_tot, 14,
+        f"=IF(('01_站前館含餐訂單明細'!W{r_st_tot}+'02_主題館含餐訂單明細'!W{r_th_tot})>0,"
+        f"B{r_c_tot}/('01_站前館含餐訂單明細'!W{r_st_tot}+'02_主題館含餐訂單明細'!W{r_th_tot}),0)"
+    )
+    c_cr_tot.font = font_tot
+    c_cr_tot.number_format = FMT_PCT1
+    ws_c.cell(r_c_tot, 15, "1-10月會計總帳 + 11月日報暫結").font = font_tot
+    for j in range(1, 16):
+        ws_c.cell(r_c_tot, j).fill = fill_tot
+        ws_c.cell(r_c_tot, j).border = border_tot
+
+    if df_pur is not None and not df_pur.empty:
+        df_p2 = df_pur.copy()
+        df_p2["amount"] = pd.to_numeric(df_p2["amount"], errors="coerce").fillna(0.0)
+        df_p2["supplier"] = df_p2["supplier"].fillna("—").replace("", "—")
+
+        rc_row += 2
+        ws_c.cell(rc_row, 1, "二、2026/01–2026/11 餐飲供應商採購金額統計排行（The Peak & 4FHH）").font = font_sec
+        rc_row += 1
+        sup_hdrs = ["排名", "部門單位", "供應商名稱", "採購單據筆數", "合計採購金額(NT$)", "佔該單位總採購比(%)"]
+        for j, h in enumerate(sup_hdrs, 1):
+            c = ws_c.cell(rc_row, j, h)
+            c.font = font_hdr
+            c.fill = fill_hdr_teal
+            c.alignment = Alignment(horizontal="center", vertical="center")
+            c.border = border_cell
+        rc_row += 1
+        unit_totals = df_p2.groupby("unit")["amount"].sum().to_dict()
+        sup_agg = (
+            df_p2.groupby(["unit", "supplier"], as_index=False)
+            .agg(cnt=("amount", "count"), amt=("amount", "sum"))
+            .sort_values(["unit", "amt"], ascending=[False, False])
+        )
+        sup_first_r = rc_row
+        for rk, it in enumerate(sup_agg.itertuples(index=False), 1):
+            utot = unit_totals.get(it.unit, 1.0)
+            vals = [rk, "37F The Peak" if it.unit == "THE_PEAK" else "4F Happy Hour", it.supplier, int(it.cnt), round(float(it.amt), 0), float(it.amt) / utot if utot > 0 else 0.0]
+            for j, v in enumerate(vals, 1):
+                c = ws_c.cell(rc_row, j, v)
+                c.font = font_body
+                c.border = border_cell
+                if j in (1, 4):
+                    c.number_format = FMT_INT
+                elif j == 5:
+                    c.number_format = FMT_MONEY
+                elif j == 6:
+                    c.number_format = FMT_PCT1
+            rc_row += 1
+        if rc_row > sup_first_r:
+            ws_c.cell(rc_row, 2, "供應商採購總計").font = font_tot
+            c_scnt = ws_c.cell(rc_row, 4, f"=SUM(D{sup_first_r}:D{rc_row-1})")
+            c_scnt.font = font_tot
+            c_scnt.number_format = FMT_INT
+            c_samt = ws_c.cell(rc_row, 5, f"=SUM(E{sup_first_r}:E{rc_row-1})")
+            c_samt.font = font_tot
+            c_samt.number_format = FMT_MONEY
+            for j in range(1, 7):
+                ws_c.cell(rc_row, j).fill = fill_tot
+                ws_c.cell(rc_row, j).border = border_tot
+            rc_row += 1
+
+        for unit_code, unit_lbl in [("THE_PEAK", "37F The Peak"), ("4FHH", "4F Happy Hour")]:
+            rc_row += 2
+            ws_c.cell(rc_row, 1, f"三、【{unit_lbl}】前 25 大採購品項支出排行").font = font_sec
+            rc_row += 1
+            p_hdrs = ["排名", "品項名稱", "主要供應商", "採購次數", "合計採購金額(NT$)", "佔該單位總支出(%)"]
+            for j, h in enumerate(p_hdrs, 1):
+                c = ws_c.cell(rc_row, j, h)
+                c.font = font_hdr
+                c.fill = fill_hdr_slate
+                c.alignment = Alignment(horizontal="center", vertical="center")
+                c.border = border_cell
+            rc_row += 1
+            sub_u = df_p2[df_p2["unit"] == unit_code]
+            utot = unit_totals.get(unit_code, 1.0)
+            top25 = (
+                sub_u.groupby("item_name", as_index=False)
+                .agg(supplier=("supplier", lambda s: s.mode().iloc[0] if not s.mode().empty else "—"),
+                     cnt=("amount", "count"),
+                     amt=("amount", "sum"))
+                .sort_values("amt", ascending=False)
+                .head(25)
+            )
+            for rk, it in enumerate(top25.itertuples(index=False), 1):
+                vals = [rk, it.item_name, it.supplier, int(it.cnt), round(float(it.amt), 0), float(it.amt) / utot if utot > 0 else 0.0]
+                for j, v in enumerate(vals, 1):
+                    c = ws_c.cell(rc_row, j, v)
+                    c.font = font_body
+                    c.border = border_cell
+                    if j in (1, 4):
+                        c.number_format = FMT_INT
+                    elif j == 5:
+                        c.number_format = FMT_MONEY
+                    elif j == 6:
+                        c.number_format = FMT_PCT1
+                rc_row += 1
+
+    alerts = meta.get("missing_hthp_alerts", [])
+    if alerts:
+        rc_row += 2
+        ws_c.cell(rc_row, 1, f"四、金旭內控備查：專案名稱寫「含行政貴賓廳」但 HTHP 未掛載 BF/AT 之訂單（共 {len(alerts)} 筆，未計入主表以維持 100% 符合 HTHP）").font = font_sec
+        rc_row += 1
+        a_hdrs = ["館別", "金旭單號(RV01)", "入住日", "退房日", "房型", "專案名稱(AC11)", "房晚", "房租金額", "旅客姓名"]
+        for j, h in enumerate(a_hdrs, 1):
+            c = ws_c.cell(rc_row, j, h)
+            c.font = font_hdr
+            c.fill = fill_hdr_amber
+            c.alignment = Alignment(horizontal="center", vertical="center")
+            c.border = border_cell
+        rc_row += 1
+        for al in alerts:
+            vals = [al["hotel"], str(al["rv01"]), al["ci_date"], al["co_date"], al["rt"], al["ac11"], int(al["rn"]), float(al["room_rev"]), al["guest_name"]]
+            for j, v in enumerate(vals, 1):
+                c = ws_c.cell(rc_row, j, v)
+                c.font = font_body
+                c.fill = fill_warn
+                c.border = border_cell
+                if j == 7:
+                    c.number_format = FMT_INT
+                elif j == 8:
+                    c.number_format = FMT_MONEY
+            rc_row += 1
+    auto_width(ws_c, min_w=12, max_w=34)
+
+    # =========================================================================
+    # 回填封面分頁 00_封面與分頁導覽（專為 01～04 四大底稿量身設計）
+    # =========================================================================
+    style_banner(
+        ws0, 5,
+        "路徒 PLUS 行旅（站前館 & 主題館）2026/01–2026/11 餐飲訂單明細、實際來客與成本統計報告",
+        f"資料基準日：{meta.get('as_of', '')} ｜ 業主精簡底稿版（共 5 分頁：本封面導覽 ＋ 雙館有效計費原單明細 ＋ 334天每日實際來客 ＋ 餐飲採購成本統計）"
+    )
+
+    ws0.cell(4, 1, "一、本工作簿各分頁內容導覽（業主閱讀指南 — 一眼看懂每個分頁代表什麼）").font = font_sec
+    for j, h in enumerate(["分頁順序", "分頁頁籤名稱", "頁籤顏色", "這頁代表什麼？（具體內容白話說明）", "業主如何查閱與驗算？"], 1):
+        c = ws0.cell(5, j, h)
+        c.font = font_hdr
+        c.fill = fill_hdr_teal
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = border_cell
+    ws0.row_dimensions[5].height = 25
+
+    slim_nav_items = [
+        (
+            "封面總覽", "00_封面與分頁導覽", "深藍色",
+            "本頁：後方 4 大數據分頁之白話導覽地圖、2026/01–11 雙館餐飲營收與成本總結 KPI 表，以及營收計價與成本統計口徑說明。",
+            "打開第一頁 1 分鐘掌握各分頁用途與雙館全期總數（全自動連動公式）"
+        ),
+        (
+            "營收底稿 ①", "01_站前館含餐訂單明細", "鐵灰色",
+            f"站前館 2026/01–11 全部 {len_st:,} 筆金旭有效計費原單 (RV01)：含入住/退房日、房號、房型、專案、銷售通路、三軌類別、早/午人數與單價及 F9-22 現場加購實收。",
+            "每列皆內建 =人數×單價 與 =早+午+加購 公式，可按月份、通路或單號篩選反查金旭"
+        ),
+        (
+            "營收底稿 ②", "02_主題館含餐訂單明細", "鐵灰色",
+            f"主題館 2026/01–11 全部 {len_th:,} 筆金旭有效計費原單 (RV01)：行政貴賓廳早/午茶 ($250+$250) 與 F9-22 現場加購逐筆明細（主題館未販售單含早產品）。",
+            "欄位結構與站前館完全一致，底部 SUM 合計自動連動回本封面總覽表"
+        ),
+        (
+            "來客底稿 ③", "03_每日實際來客明細", "金黃色",
+            f"2026/01/01–11/30 共 {len(dg_list)} 天，雙館每日早餐、下午茶「預估人數 vs 實際入場人數」以及 4F Happy Hour 實際入場人數逐日紀錄。",
+            "逐日對應現場餐廳登記表 (f&b_report)，作為計算到餐率與單客食材成本之實際來客母數"
+        ),
+        (
+            "成本分析 ④", "04_餐飲成本統計分析", "珊瑚紅",
+            "37F The Peak 與 4F Happy Hour 每月採購成本、單據筆數、雙館分攤、單客平均食材耗用成本（早/午/4FHH）、全部供應商排行與前 25 大品項排行。",
+            "1–10 月對齊官方會計總帳 (purchase_data 含稅小計)，11 月為現場採購日報暫結"
+        ),
+    ]
+    for i, row_vals in enumerate(slim_nav_items, start=6):
+        for j, v in enumerate(row_vals, 1):
+            c = ws0.cell(i, j, v)
+            c.font = font_bold if j == 2 else font_body
+            c.border = border_cell
+            if i % 2 == 1:
+                c.fill = fill_zebra
+            c.alignment = Alignment(horizontal="center" if j in (1, 3) else "left", vertical="center", wrap_text=(j >= 4))
+        ws0.row_dimensions[i].height = 32
+
+    kpi_sec_r = 12
+    ws0.cell(kpi_sec_r, 1, "二、2026/01–2026/11 雙館核心收益、實際來客與成本總覽（100% 自動連動 01～04 分頁公式）").font = font_sec
+    for j, h in enumerate(["核心經營指標", "🏢 站前館", "🎪 主題館", "🏨 雙館合計", "連動分頁來源 / 計算公式說明"], 1):
+        c = ws0.cell(kpi_sec_r + 1, j, h)
+        c.font = font_hdr
+        c.fill = fill_hdr_blue
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = border_cell
+    ws0.row_dimensions[kpi_sec_r + 1].height = 24
+
+    hh_tot_guests = int(df_tot["4FHH實際來客"].sum())
+    hh_tot_cost_v = int(df_tot["4FHH採購成本(純成本無營收)"].sum())
+    hh_avg_cost_v = hh_tot_cost_v / hh_tot_guests if hh_tot_guests > 0 else 0.0
+
+    # 列號自第 14 列起算 (14..31)：
+    # 22:①早餐營收  23:②午茶營收  24:③F9-22加購  25:餐飲認定總營收
+    # 26:37F Peak採購成本  27:Peak食材成本率  28:Peak食材毛利  29:Peak食材投報率  30:4FHH純成本  31:全餐飲總採購支出
+    slim_kpi_rows = [
+        ("有效含早不重複訂單數 (筆)", u_st_bf, u_th_bf, "=B14+C14", "分頁 01 / 02 全期有掛早餐之不重複金旭單號數（已剔除小鹿/國旅與招待單）", FMT_INT),
+        ("有效含早餐間夜數 (房晚)", f"='01_站前館含餐訂單明細'!N{r_st_tot}", f"='02_主題館含餐訂單明細'!N{r_th_tot}", "=B15+C15", "連動分頁 01 / 02 底部「含早間夜」合計", FMT_INT),
+        ("有效含午不重複訂單數 (筆)", u_st_at, u_th_at, "=B16+C16", "分頁 01 / 02 全期有掛下午茶之不重複金旭單號數（已剔除小鹿/國旅與招待單）", FMT_INT),
+        ("有效含下午茶間夜數 (房晚)", f"='01_站前館含餐訂單明細'!O{r_st_tot}", f"='02_主題館含餐訂單明細'!O{r_th_tot}", "=B17+C17", "連動分頁 01 / 02 底部「含午間夜」合計", FMT_INT),
+        ("有效計費含早總人次 (訂單面)", f"='01_站前館含餐訂單明細'!P{r_st_tot}", f"='02_主題館含餐訂單明細'!P{r_th_tot}", "=B18+C18", "連動分頁 01 / 02 底部「早餐人數」合計", FMT_INT),
+        ("有效計費含午總人次 (訂單面)", f"='01_站前館含餐訂單明細'!S{r_st_tot}", f"='02_主題館含餐訂單明細'!S{r_th_tot}", "=B19+C19", "連動分頁 01 / 02 底部「午茶人數」合計", FMT_INT),
+        ("現場早餐實際入場來客數 (人次)", f"='03_每日實際來客明細'!D{r_dg_tot}", f"='03_每日實際來客明細'!F{r_dg_tot}", f"='03_每日實際來客明細'!G{r_dg_tot}", "連動分頁 03 底部「早實際來客」334 天合計", FMT_INT),
+        ("現場下午茶實際入場來客數 (人次)", f"='03_每日實際來客明細'!I{r_dg_tot}", f"='03_每日實際來客明細'!K{r_dg_tot}", f"='03_每日實際來客明細'!L{r_dg_tot}", "連動分頁 03 底部「午實際來客」334 天合計", FMT_INT),
+        ("① 早餐認定總營收 (NT$)", f"='01_站前館含餐訂單明細'!R{r_st_tot}", f"='02_主題館含餐訂單明細'!R{r_th_tot}", "=B22+C22", f"連動分頁 01 / 02：行政廳早×${l_bf_p} + 站前單含早×${s_bf_p}（主題館無單含早=0）", FMT_MONEY),
+        ("② 下午茶認定總營收 (NT$)", f"='01_站前館含餐訂單明細'!U{r_st_tot}", f"='02_主題館含餐訂單明細'!U{r_th_tot}", "=B23+C23", f"連動分頁 01 / 02：行政廳午茶×${l_at_p}（不扣佣金）", FMT_MONEY),
+        ("③ 現場加購餐飲營收 F9-22 (NT$)", f"='01_站前館含餐訂單明細'!V{r_st_tot}", f"='02_主題館含餐訂單明細'!V{r_th_tot}", "=B24+C24", "連動分頁 01 / 02：金旭 F9 科目 22 餐飲費實收（100% 吻合 EIS03）", FMT_MONEY),
+        ("餐飲認定總營收 (①+②+③) (NT$)", f"='01_站前館含餐訂單明細'!W{r_st_tot}", f"='02_主題館含餐訂單明細'!W{r_th_tot}", "=B25+C25", "連動分頁 01 / 02 底部「當日餐飲營收合計」", FMT_MONEY),
+        ("37F The Peak 採購成本 (NT$)", f"='04_餐飲成本統計分析'!G{r_c_tot}", f"='04_餐飲成本統計分析'!H{r_c_tot}", f"='04_餐飲成本統計分析'!B{r_c_tot}", "連動分頁 04 底部「ThePeak採購成本」與雙館實際來客加權攤提", FMT_MONEY),
+        ("37F The Peak 食材成本率 (%)", "=IF(B25>0,B26/B25,0)", "=IF(C25>0,C26/C25,0)", "=IF(D25>0,D26/D25,0)", "37F The Peak 採購成本 ÷ 餐飲認定總營收", FMT_PCT1),
+        ("37F The Peak 食材採購毛利 (NT$)", "=B25-B26", "=C25-C26", "=D25-D26", "餐飲認定總營收 − 37F The Peak 採購成本（未含人事水電）", FMT_MONEY),
+        ("37F The Peak 食材投報率 (%)", "=IF(B26>0,(B25-B26)/B26,0)", "=IF(C26>0,(C25-C26)/C26,0)", "=IF(D26>0,(D25-D26)/D26,0)", "37F The Peak 食材採購毛利 ÷ 37F The Peak 採購成本", FMT_PCT1),
+        ("4F HH 免費服務採購成本 (純成本) (NT$)", f"='04_餐飲成本統計分析'!I{r_c_tot}", f"='04_餐飲成本統計分析'!J{r_c_tot}", f"='04_餐飲成本統計分析'!D{r_c_tot}", f"連動分頁 04：全館免費服務無販售價值不計投報率（服務 {hh_tot_guests:,} 人次，均 NT${hh_avg_cost_v:.1f}/人）", FMT_MONEY),
+        ("全餐飲總採購支出 (Peak + 4FHH) (NT$)", "=B26+B30", "=C26+C30", f"='04_餐飲成本統計分析'!F{r_c_tot}", "連動分頁 04：37F The Peak + 4FHH 全部食材耗材採購總支出", FMT_MONEY),
+    ]
+    for idx, (lbl, f_st, f_th, f_tot, desc, num_fmt) in enumerate(slim_kpi_rows, start=kpi_sec_r + 2):
+        ws0.cell(idx, 1, lbl).font = font_bold if any(k in lbl for k in ["總營收", "F9-22", "投報率", "毛利", "總採購"]) else font_body
+        for ci, val in [(2, f_st), (3, f_th), (4, f_tot)]:
+            cc = ws0.cell(idx, ci, val)
+            cc.font = font_tot if ci == 4 else font_body
+            cc.number_format = num_fmt
+            cc.alignment = Alignment(horizontal="right", vertical="center")
+        ws0.cell(idx, 5, desc).font = font_note
+        bg = fill_ok if "投報率" in lbl else (fill_zebra if idx % 2 == 1 else None)
+        for ci in range(1, 6):
+            ws0.cell(idx, ci).border = border_cell
+            if bg:
+                ws0.cell(idx, ci).fill = bg
+        ws0.row_dimensions[idx].height = 20
+
+    rule_r = kpi_sec_r + 2 + len(slim_kpi_rows) + 1
+    ws0.cell(rule_r, 1, "三、營收計價與成本統計口徑說明").font = font_sec
+    slim_rules = [
+        f"1. 三軌營收定價（不扣佣金、零重複）：①【行政貴賓廳】早餐×NT${l_bf_p:,} + 下午茶×NT${l_at_p:,}（退房日當天僅有早餐者同單歸戶按 NT${l_bf_p:,}/人計）；②【站前館單含早】7–9月大房型(DF/F/DTP)及10–11月全館單含早專案按 早餐×NT${s_bf_p:,} 計（主題館無單含早產品=0）；③【現場加購餐飲營收 (F9-22)】依金旭帳務檔 HTFX 科目 22 實收認列（雙館共 NT$100,010，100% 吻合 EIS03，其 HTHP 核銷名單單價設 $0 不重複計價）。",
+        "2. 淨化有效母數：「小鹿／票券／國旅」與所有「公關招待／免費升等贈餐」無早餐販售價值，其訂單筆數、房晚、人次數量與金額已全數剔除，不混入分頁 01 與分頁 02 底稿。",
+        f"3. 成本與投報率界限：37F The Peak 依雙館實際來客加權 (午茶權重 k={params_desc['k_val']}) 分攤並計算食材成本率、食材毛利與食材投報率；4FHH 為全館免費客用服務，無販售價值（零營收），僅於分頁 04 統計採購成本（雙館 50/50 均分）與單客平均成本，不計算毛利與投報率。",
+    ]
+    for i, txt in enumerate(slim_rules, start=rule_r + 1):
+        ws0.merge_cells(start_row=i, start_column=1, end_row=i, end_column=5)
+        c = ws0.cell(i, 1, txt)
+        c.font = font_note
+        c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        ws0.row_dimensions[i].height = 30
+
+    ws0.column_dimensions["A"].width = 34
+    ws0.column_dimensions["B"].width = 25
+    ws0.column_dimensions["C"].width = 22
+    ws0.column_dimensions["D"].width = 44
+    ws0.column_dimensions["E"].width = 56
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def _kpi_card_html(title, value, sub_html, accent_color):
     return f"""
     <div style="background:#ffffff; border-radius:12px; padding:16px 18px;
@@ -1382,7 +1917,7 @@ def render_fnb_roi_analytics():
         "🏢 站前館 vs 🎪 主題館（分館獨立）",
         "💰 餐飲採購成本深度統計 (Peak & 4FHH)",
         "🔎 單含早 $400 / F9-22 加購 / 原單查核",
-        "📥 一鍵下載業主 Excel (10分頁)",
+        "📥 一鍵下載業主 Excel (雙版本)",
     ])
 
     # =========================================================================
@@ -1732,17 +2267,66 @@ def render_fnb_roi_analytics():
         )
 
     # =========================================================================
-    # TAB 5: 一鍵下載業主稽核版 Excel (10 分頁)
+    # TAB 5: 一鍵下載業主 Excel（雙版本：5 分頁業主精簡底稿版 & 10 分頁完整稽核全本版）
     # =========================================================================
     with tab5:
-        st.subheader("📥 一鍵下載業主專用 Excel 報表（10 分頁三軌營收＋成本雙向可驗證工作簿）")
+        st.subheader("📥 一鍵下載業主專用 Excel 報表（提供「5 分頁精簡底稿版」與「10 分頁完整全本版」雙版本）")
         st.success(
-            f"✅ **100% 透明公式、零黑箱、零雙重認列**：第一頁 `00_導覽與口徑說明` 白話說明每個分頁用途；"
-            f"三大營收（早餐＋下午茶＋現場加購 F9-22）獨立列示相加；小鹿/國旅與公關招待已連同數量全數剔除；"
-            f"僅 37F The Peak 計算投報率，4FHH 無販售價值僅列純成本；"
-            f"所有月度表與原單明細（站前 {int((df_ord_calc['hotel']=='站前館').sum()):,} 筆、主題 {int((df_ord_calc['hotel']=='主題館').sum()):,} 筆、採購 {len(df_pur):,} 筆）全部內建 Excel 公式！"
+            f"✅ **100% 透明動態公式、零黑箱、零雙重認列**：已剔除小鹿／國旅與所有招待單數量；"
+            f"僅 `37F The Peak` 計算投報率，`4FHH` 無販售價值僅列純成本。您可依呈報對象選擇下載 **5 分頁精簡底稿版** 或 **10 分頁完整全本版**！"
         )
 
+        cache_key = f"v4_{meta.get('as_of','')}_{single_bf}_{lounge_bf}_{lounge_at}_{k_val}"
+        if st.session_state.get("_fnb_roi_excel_key") != cache_key:
+            st.session_state["_fnb_roi_excel_bytes"] = None
+            st.session_state["_fnb_roi_slim_excel_bytes"] = None
+            st.session_state["_fnb_roi_excel_key"] = cache_key
+
+        today_tag = datetime.date.today().strftime("%Y%m%d")
+
+        # --- 版本 A：5 分頁業主精簡底稿版（全新封面 + 原 05, 06, 07, 08 分頁）---
+        st.markdown("### 🌟 版本一：業主精簡底稿版（共 5 分頁：全新規劃封面 ＋ 原 5、6、7、8 四大核心分頁）")
+        st.caption("專供直接傳送給業主檢視：僅保留雙館有效計費原單底稿、334 天每日實際來客明細與餐飲成本統計分析，並搭配專屬重新規劃之封面導覽與自動加總公式。")
+        slim_guide = pd.DataFrame([
+            {"分頁": "00_封面與分頁導覽", "對應原分頁": "全新專屬規劃", "頁籤色": "🟦 深藍", "內容定位": "四大分頁內容白話閱讀指南 ＋ 雙館核心收益/來客/成本總覽（公式 100% 自動連動後方 4 分頁）＋ 口徑說明"},
+            {"分頁": "01_站前館含餐訂單明細", "對應原分頁": "原 05 分頁", "頁籤色": "⬜ 鐵灰", "內容定位": f"站前館全部 {int((df_ord_calc['hotel']=='站前館').sum()):,} 筆金旭有效計費原單 (RV01)，每列內建 =人數×單價 與加總公式"},
+            {"分頁": "02_主題館含餐訂單明細", "對應原分頁": "原 06 分頁", "頁籤色": "⬜ 鐵灰", "內容定位": f"主題館全部 {int((df_ord_calc['hotel']=='主題館').sum()):,} 筆金旭有效計費原單 (RV01)，每列內建 =人數×單價 與加總公式"},
+            {"分頁": "03_每日實際來客明細", "對應原分頁": "原 07 分頁", "頁籤色": "🟨 金黃", "內容定位": f"f&b_report 2026/01/01–11/30 共 {len(meta.get('daily_guests', []))} 天雙館早/午預估 vs 實際來客與 4FHH 來客"},
+            {"分頁": "04_餐飲成本統計分析", "對應原分頁": "原 08 分頁", "頁籤色": "🟥 珊瑚紅", "內容定位": "37F The Peak + 4FHH 每月採購與雙館分攤、單客平均食材成本、全部供應商排行、前 25 大品項排行"},
+        ])
+        st.dataframe(slim_guide, use_container_width=True, hide_index=True)
+
+        col_s1, col_s2 = st.columns([1, 2])
+        if col_s1.button("⚙️ 產生業主精簡版 Excel (5分頁)", type="primary", use_container_width=True, key="fnb_v4_gen_slim_xl"):
+            with st.spinner("正在編寫 5 分頁業主精簡底稿版工作簿（專屬封面 ＋ 雙館原單 ＋ 每日來客 ＋ 成本統計）..."):
+                st.session_state["_fnb_roi_slim_excel_bytes"] = build_owner_slim_excel_bytes(
+                    meta=meta,
+                    df_tot=df_tot,
+                    df_cost=df_cost,
+                    df_ord_calc=df_ord_calc,
+                    df_pur=df_pur,
+                    params_desc=params_desc,
+                )
+
+        fname_slim = f"路徒PLUS_2026_01-11_雙館餐飲明細與成本統計_業主精簡版_{today_tag}.xlsx"
+        if st.session_state.get("_fnb_roi_slim_excel_bytes"):
+            col_s2.download_button(
+                label="📥 立即下載業主精簡版 Excel（5 分頁：專屬封面 ＋ 原 5~8 核心分頁 .xlsx）",
+                data=st.session_state["_fnb_roi_slim_excel_bytes"],
+                file_name=fname_slim,
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                type="primary",
+                use_container_width=True,
+                key="fnb_v4_dl_slim_btn",
+            )
+            st.caption(f"✅ 已就緒：`{fname_slim}`（約 {len(st.session_state['_fnb_roi_slim_excel_bytes'])/1024:.0f} KB）。")
+        else:
+            col_s2.info("👈 點擊左側「⚙️ 產生業主精簡版 Excel (5分頁)」，即可一鍵下載。")
+
+        st.divider()
+
+        # --- 版本 B：10 分頁完整稽核全本版 ---
+        st.markdown("### 📚 版本二：完整稽核全本版（共 10 分頁：含雙館月度總表、單含早專項核對與 3,366 筆採購逐筆原單）")
         preview_guide = pd.DataFrame([
             {"分頁": "00_導覽與口徑說明", "頁籤色": "🟦 深藍", "內容定位": "封面總結論 KPI（公式連動總表）＋ 10 個分頁白話指南 ＋ 三軌計價與成本規則"},
             {"分頁": "01_雙館月度總表與成本效益", "頁籤色": "🟩 翠綠", "內容定位": "2026/01–11 雙館合併主表：訂單筆數/房晚、實際來客、三大營收(早+午+F9-22)、收益比、The Peak 投報率與 4FHH 純成本"},
@@ -1757,13 +2341,9 @@ def render_fnb_roi_analytics():
         ])
         st.dataframe(preview_guide, use_container_width=True, hide_index=True)
 
-        cache_key = f"v4_{meta.get('as_of','')}_{single_bf}_{lounge_bf}_{lounge_at}_{k_val}"
-        if st.session_state.get("_fnb_roi_excel_key") != cache_key:
-            st.session_state["_fnb_roi_excel_bytes"] = None
-
         col_dl1, col_dl2 = st.columns([1, 2])
-        if col_dl1.button("⚙️ 產生業主稽核版 Excel (10分頁)", type="primary", use_container_width=True, key="fnb_v4_gen_xl"):
-            with st.spinner("正在編寫 10 分頁動態公式工作簿（含雙館三軌原單與 3,366 筆採購原單）..."):
+        if col_dl1.button("⚙️ 產生完整稽核版 Excel (10分頁)", use_container_width=True, key="fnb_v4_gen_xl"):
+            with st.spinner("正在編寫 10 分頁完整動態公式工作簿（含雙館月表、三軌原單與 3,366 筆採購原單）..."):
                 st.session_state["_fnb_roi_excel_bytes"] = build_owner_excel_bytes(
                     meta=meta,
                     df_st=df_st,
@@ -1774,18 +2354,17 @@ def render_fnb_roi_analytics():
                     df_pur=df_pur,
                     params_desc=params_desc,
                 )
-                st.session_state["_fnb_roi_excel_key"] = cache_key
 
-        fname = f"路徒PLUS_2026_01-11_雙館餐飲收益與成本分析_業主稽核版_{datetime.date.today().strftime('%Y%m%d')}.xlsx"
+        fname = f"路徒PLUS_2026_01-11_雙館餐飲收益與成本分析_完整稽核版_{today_tag}.xlsx"
         if st.session_state.get("_fnb_roi_excel_bytes"):
             col_dl2.download_button(
-                label="📥 立即下載業主稽核版 Excel（10 分頁完整動態公式 .xlsx）",
+                label="📥 立即下載完整稽核版 Excel（10 分頁全本動態公式 .xlsx）",
                 data=st.session_state["_fnb_roi_excel_bytes"],
                 file_name=fname,
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                type="primary",
                 use_container_width=True,
+                key="fnb_v4_dl_full_btn",
             )
             st.caption(f"✅ 已就緒：`{fname}`（約 {len(st.session_state['_fnb_roi_excel_bytes'])/1024:.0f} KB）。")
         else:
-            col_dl2.info("👈 請先點左側「⚙️ 產生業主稽核版 Excel (10分頁)」，數秒內即可一鍵下載。")
+            col_dl2.info("👈 點擊左側「⚙️ 產生完整稽核版 Excel (10分頁)」，即可一鍵下載全本工作簿。")
