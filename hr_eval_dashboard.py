@@ -58,7 +58,7 @@ from hr_eval_engine import (
 )
 import hr_eval_portal as _hr_eval_portal_mod
 
-if getattr(_hr_eval_portal_mod, "_PORTAL_V5_TAG", "") != "v5.0":
+if getattr(_hr_eval_portal_mod, "_PORTAL_V5_TAG", "") != "v5.1":
     _hr_eval_portal_mod = importlib.reload(_hr_eval_portal_mod)
 
 import hr_eval_rpg as _hr_eval_rpg_mod
