@@ -14,11 +14,13 @@ hr_eval_engine.py
 import os
 import io
 import re
+import math
 import json
 import uuid
 import zlib
 import base64
 import datetime
+from copy import copy
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
 import openpyxl
@@ -27,7 +29,7 @@ import streamlit as st
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCAL_CACHE_DIR = os.path.join(APP_DIR, "data", "hr_eval_cache")
-_ENGINE_V5_TAG = "v5.0"
+_ENGINE_V5_TAG = "v5.1"
 
 # Google Sheets 專屬工作表名稱（自動建立，免手動開表）
 WS_META = "eval_period_meta"
@@ -559,7 +561,8 @@ def estimate_bonus_points_for_emp(
     name = str(emp.get("name") or "").strip()
     role_txt = f"{emp.get('eval_role', '')} {emp.get('title', '')}".strip()
 
-    if name == "余冠傑" or "館長" in str(emp.get("eval_role") or ""):
+    eval_role_clean = str(emp.get("eval_role") or "").strip()
+    if name == "余冠傑" or eval_role_clean == "館長":
         return {"eligible": False, "reason": "管理職不列入基層獎金池", "pos_pts": 0.0, "tenure_pts": 0.0, "total_pts": None}
 
     # 職位基準點數 (A)：完全對齊 app.py 規則
@@ -1039,15 +1042,38 @@ def _clean_excel_number(val: float | None):
     return int(f) if float(f).is_integer() else f
 
 
+def _estimate_excel_row_height(
+    text: str | None,
+    chars_per_line: int = 54,
+    min_height: float = 46.05,
+    line_pt: float = 16.5,
+) -> float:
+    """依中英文字數與換行數估算 Excel 儲存格列高，避免長評語在開啟或列印時遭裁切"""
+    txt = str(text or "").strip()
+    if not txt:
+        return min_height
+    total_lines = 0
+    for para in txt.splitlines():
+        if not para:
+            total_lines += 1
+            continue
+        visual_len = sum(1.0 if ord(ch) > 127 else 0.55 for ch in para)
+        total_lines += max(1, int(math.ceil(visual_len / max(10, chars_per_line))))
+    return max(min_height, round(total_lines * line_pt + 12.0, 1))
+
+
 def export_filled_hr_workbook(
     original_xlsx_bytes: bytes | None,
     roster: list,
     compiled_map: dict,
     write_signatures: bool = True,
+    submitted_only: bool = True,
 ) -> bytes:
     """
     將系統彙整之三層成績、評語與館長建議無損寫回原版人資 Excel (.xlsx) 黃底儲存格，
     100% 保留原檔所有公式、保護格式、合併儲存格與『匯出』66 欄公式分頁。
+    並自動同步『名單與進度』主管/職位欄、調整職位同仁之 E5/題綱文字、自動撐開長評語列高，
+    且預設僅寫入已正式送出 (SUBMITTED) 紀錄，防範未完成草稿外洩。
     若無原始二進位檔（極端備援），則自動生成結構化多頁籤對帳報表。
     """
     if not original_xlsx_bytes:
@@ -1057,6 +1083,22 @@ def export_filled_hr_workbook(
     emp_by_sheet = {r["sheet_name"]: r for r in roster}
     emp_by_id = {r["emp_id"]: r for r in roster}
 
+    # 1. 同步『名單與進度』分頁之考核表職位與一二層主管（保留全部公式與工作表保護）
+    if "名單與進度" in wb.sheetnames:
+        ws_list = wb["名單與進度"]
+        for r_idx in range(4, ws_list.max_row + 1):
+            eid_l = clean_emp_id(ws_list.cell(r_idx, 3).value)
+            emp_l = emp_by_id.get(eid_l)
+            if not emp_l:
+                continue
+            if emp_l.get("eval_role"):
+                ws_list.cell(r_idx, 6).value = emp_l["eval_role"]
+            if emp_l.get("l1_manager"):
+                ws_list.cell(r_idx, 7).value = emp_l["l1_manager"]
+            if emp_l.get("l2_manager"):
+                ws_list.cell(r_idx, 8).value = emp_l["l2_manager"]
+
+    # 2. 逐頁回填個人考核分頁
     for s_name in wb.sheetnames:
         if s_name in ("填寫說明", "名單與進度", "匯出"):
             continue
@@ -1072,37 +1114,79 @@ def export_filled_hr_workbook(
         st_rec = compiled_map.get(eid, {})
         items_schema = emp.get("items_schema") or []
 
+        # 若系統有調整考核職位（如李俊毅改房務員、陳匡鈿改櫃檯專員），同步 E5（連動『匯出』E 欄）與任務題目文字
+        orig_role_cell = str(ws["E5"].value or "").strip()
+        new_role_val = str(emp.get("eval_role") or "").strip()
+        if new_role_val and orig_role_cell != new_role_val:
+            ws["E5"].value = new_role_val
+            for it in items_schema:
+                if it.get("section") != "task":
+                    continue
+                try:
+                    seq_n = int(it.get("seq") or 0)
+                except Exception:
+                    continue
+                if 1 <= seq_n <= 5:
+                    ws.cell(10 + seq_n, 1).value = it.get("title") or ws.cell(10 + seq_n, 1).value
+                    ws.cell(10 + seq_n, 3).value = it.get("desc") or ws.cell(10 + seq_n, 3).value
+                elif 6 <= seq_n <= 10:
+                    ws.cell(5 + seq_n, 8).value = it.get("title") or ws.cell(5 + seq_n, 8).value
+                    ws.cell(5 + seq_n, 10).value = it.get("desc") or ws.cell(5 + seq_n, 10).value
+
         latest_date = ""
         for tier_code in ("SELF", "L1", "L2"):
             t_data = st_rec.get(tier_code) or {}
-            t_scores = t_data.get("raw_scores") or {}
-            sub_at = str(t_data.get("submitted_at") or "")[:10].replace("-", "/")
-            if sub_at > latest_date:
-                latest_date = sub_at
+            is_valid_tier = (not submitted_only) or (t_data.get("status") == "SUBMITTED")
+            t_scores = (t_data.get("raw_scores") or {}) if is_valid_tier else {}
+            if is_valid_tier:
+                sub_at = str(t_data.get("submitted_at") or "")[:10].replace("-", "/")
+                if sub_at > latest_date:
+                    latest_date = sub_at
 
             for it in items_schema:
                 coord = it["cells"][tier_code]
                 if tier_code == "SELF" and it["section"] == "bonus":
                     ws[coord].value = None
                     continue
-                val = parse_valid_score(t_scores.get(it["key"]))
+                val = parse_valid_score(t_scores.get(it["key"])) if is_valid_tier else None
                 ws[coord].value = _clean_excel_number(val)
 
         if latest_date:
             ws["E8"].value = latest_date
 
-        # 第一層與第二層主管反饋
+        # 第一層與第二層主管反饋（預設僅寫入已正式送出紀錄）
         l1_data = st_rec.get("L1") or {}
         l2_data = st_rec.get("L2") or {}
-        ws["B31"].value = l1_data.get("feedback_category") or None
-        ws["D31"].value = l1_data.get("feedback_comment") or None
-        ws["B32"].value = l2_data.get("feedback_category") or None
-        ws["D32"].value = l2_data.get("feedback_comment") or None
+        l1_ok = (not submitted_only) or (l1_data.get("status") == "SUBMITTED")
+        l2_ok = (not submitted_only) or (l2_data.get("status") == "SUBMITTED")
+        l1_cat = (l1_data.get("feedback_category") or None) if l1_ok else None
+        l1_txt = (l1_data.get("feedback_comment") or None) if l1_ok else None
+        l2_cat = (l2_data.get("feedback_category") or None) if l2_ok else None
+        l2_txt = (l2_data.get("feedback_comment") or None) if l2_ok else None
+        ws["B31"].value = l1_cat
+        ws["D31"].value = l1_txt
+        ws["B32"].value = l2_cat
+        ws["D32"].value = l2_txt
 
         # 館長調薪建議權
         gm_data = st_rec.get("GM_REC") or {}
-        ws["D35"].value = gm_data.get("gm_rec_category") or None
-        ws["H35"].value = gm_data.get("gm_rec_reason") or None
+        gm_ok = (not submitted_only) or (gm_data.get("status") == "SUBMITTED")
+        gm_cat = (gm_data.get("gm_rec_category") or None) if gm_ok else None
+        gm_rsn = (gm_data.get("gm_rec_reason") or None) if gm_ok else None
+        ws["D35"].value = gm_cat
+        ws["H35"].value = gm_rsn
+
+        # 自動撐開評語與建議列高（避免長文在 Excel 檢視或 PDF 列印時截斷）
+        for cell_c, row_n, cpl in (("D31", 31, 54), ("D32", 32, 54), ("H35", 35, 38)):
+            txt_v = ws[cell_c].value
+            if txt_v:
+                cur_align = ws[cell_c].alignment
+                if cur_align is not None and not cur_align.wrap_text:
+                    new_align = copy(cur_align)
+                    new_align.wrap_text = True
+                    ws[cell_c].alignment = new_align
+                base_h = ws.row_dimensions[row_n].height or 46.05
+                ws.row_dimensions[row_n].height = max(base_h, _estimate_excel_row_height(txt_v, chars_per_line=cpl, min_height=base_h))
 
         # 選填：於第 39 列簽名格寫入電子簽核標記（並同步第 38 列主管簽名標題，不影響『匯出』分頁任何公式）
         if emp.get("l1_manager"):
@@ -1120,6 +1204,12 @@ def export_filled_hr_workbook(
             if l2_data.get("status") == "SUBMITTED":
                 d_str = str(l2_data.get("submitted_at") or "")[:10]
                 ws["H39"].value = f"{emp['l2_manager']}（電子簽核 {d_str}）".strip()
+
+    # 強制要求 Excel 開啟時自動重算全部公式
+    try:
+        wb.calculation.fullCalcOnLoad = True
+    except Exception:
+        pass
 
     buf = io.BytesIO()
     wb.save(buf)
