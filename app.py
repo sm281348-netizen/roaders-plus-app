@@ -9057,6 +9057,26 @@ if selected_page == "🛒 菜價分析":
                 "⭐ 經常性請購",
                 "📋 所有品項",
                 "🚨 歷史高點",
+                "✅ 歷史低點",
+                "─ 正常區間"
+            ])
+
+        with extra_col:
+            min_freq = st.number_input(
+                "🔢 最低請購次數篩選",
+                min_value=0,
+                value=0,
+                step=1,
+                help="只顯示歷史請購次數 ≥ 此值的品項（設為 0 則不過濾）"
+            )
+
+        # 1. 套用搜尋
+        if search_kw:
+            latest_df = latest_df[latest_df['item_name'].str.contains(search_kw, na=False)]
+
+        # 2. 套用狀態篩選
+        if filter_option == "⭐ 經常性請購":
+            latest_df = latest_df[latest_df['_is_frequent']].copy()
         elif filter_option != "📋 所有品項" and 'ytd_max' in latest_df.columns:
             show_df = latest_df[[c for c in display_cols if c in latest_df.columns]].rename(columns=col_rename)
         else:
