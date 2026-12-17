@@ -15,7 +15,13 @@ import hashlib
 import hmac
 import html
 import importlib
+import pandas as pd
 import streamlit as st
+
+import hr_eval_engine as _hr_eval_engine_mod
+
+if getattr(_hr_eval_engine_mod, "_ENGINE_V5_TAG", "") != "v5.0":
+    _hr_eval_engine_mod = importlib.reload(_hr_eval_engine_mod)
 
 from hr_eval_engine import (
     FEEDBACK_CATEGORIES,
@@ -30,9 +36,11 @@ from hr_eval_engine import (
     compute_final_manager_summary,
     compute_grade,
     encode_interview_answers,
+    estimate_bonus_points_for_emp,
     excel_round,
     extract_item_notes,
     extract_sub_scores,
+    get_cliff_edge_warning,
     get_interview_questions_for_emp,
     load_eval_logs,
     load_eval_periods_meta,
@@ -40,12 +48,15 @@ from hr_eval_engine import (
     merge_scores_with_meta,
     parse_interview_answers,
     parse_valid_score,
+    solve_target_tier_scores,
     split_manager_feedback,
 )
 import hr_eval_rpg as _hr_eval_rpg_mod
 
 if getattr(_hr_eval_rpg_mod, "_RPG_UI_VERSION", "") != "v4.2":
     _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
+
+_PORTAL_V5_TAG = "v5.0"
 
 from hr_eval_rpg import (
     build_line_share_card_text,
@@ -535,6 +546,105 @@ def _fmt_clean_num(x: float) -> str:
     return f"{int(x)}" if float(x).is_integer() else f"{x:.1f}"
 
 
+def render_four_tier_score_banner(
+    target_emp: dict,
+    self_total: float | None,
+    l1_total: float | None,
+    l2_total: float | None,
+    self_status: str = "",
+    l1_status: str = "",
+    l2_status: str = "",
+    hide_l2: bool = False,
+    cutoff_date_str: str = "2026-12-31",
+    show_bonus_hint: bool = False,
+) -> str:
+    """
+    全系統統一「四層計分明確看板」HTML（深淺色自適應、零空行防 Markdown 誤判）：
+      ① 同仁自評（僅供參考，不計入正式分）
+      ② 第一層主管分數
+      ③ 第二層主管分數（一層副組長檢視時可盲評遮罩）
+      ④ 現場正式核定分數（一、二層平均，不含自評）＋ 等第 ＋ 懸崖邊界微提醒
+    """
+    l1_name = str(target_emp.get("l1_manager") or "第一層")
+    l2_name = str(target_emp.get("l2_manager") or "第二層")
+
+    s_val = f"{self_total:.1f}" if self_total is not None else "—"
+    l1_val = f"{l1_total:.1f}" if l1_total is not None else "—"
+
+    if hide_l2:
+        l2_val = "不公開"
+        l2_sub = f"{l2_name}（盲評隔離）"
+        fin = compute_final_manager_summary(l1_total, None, l2_name)
+    else:
+        l2_val = f"{l2_total:.1f}" if l2_total is not None else "—"
+        l2_sub = f"{l2_name} · {l2_status or ('已評' if l2_total is not None else '待評')}"
+        fin = compute_final_manager_summary(l1_total, l2_total, l2_name)
+
+    s_sub = f"參考不計分 · {self_status or ('已交' if self_total is not None else '未填')}"
+    l1_sub = f"{l1_name} · {l1_status or ('已評' if l1_total is not None else '待評')}"
+
+    if fin["mgr_avg"] is not None:
+        if hide_l2:
+            off_val = f"{fin['mgr_avg']:.1f}"
+            off_grade = fin["grade"]
+            off_sub = f"一層暫估（{off_grade}）· 待二層複評平均"
+        elif fin["is_final"]:
+            off_val = f"{fin['mgr_avg']:.1f}"
+            off_grade = fin["grade"]
+            off_sub = f"現場正式成績（{off_grade}）· 一二層平均"
+        else:
+            off_val = f"{fin['mgr_avg']:.1f}"
+            off_grade = fin["grade"]
+            off_sub = f"單層暫估（{off_grade}）· 尚未雙層完評"
+    else:
+        off_val = "—"
+        off_sub = "一、二層平均（不含自評）"
+
+    cliff_msg = "" if hide_l2 else get_cliff_edge_warning(fin["mgr_avg"])
+    cliff_html = (
+        f"<div style='margin-top:4px;font-size:0.74rem;color:#d97706;font-weight:700;'>臨界提醒：{html.escape(cliff_msg)}</div>"
+        if cliff_msg
+        else ""
+    )
+
+    bonus_html = ""
+    if show_bonus_hint and not hide_l2 and fin["mgr_avg"] is not None:
+        b_est = estimate_bonus_points_for_emp(target_emp, fin["mgr_avg"], cutoff_date_str)
+        if b_est["eligible"] and b_est["total_pts"] is not None:
+            bonus_html = (
+                f"<div style='margin-top:3px;font-size:0.72rem;opacity:0.78;'>"
+                f"獎金點數預估：{b_est['total_pts']:.2f} 點（基底 {b_est['base_pts']:.2f} × {fin['mgr_avg']:.1f}%）</div>"
+            )
+
+    raw_html = f"""
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:8px 0 12px 0;">
+        <div style="background:var(--secondary-background-color);border:1px solid rgba(128,128,128,0.22);border-top:3px solid rgba(148,163,184,0.85);border-radius:10px;padding:10px 12px;">
+            <div style="font-size:0.74rem;opacity:0.7;font-weight:600;">① 同仁自評</div>
+            <div style="font-size:1.25rem;font-weight:800;margin-top:2px;">{html.escape(s_val)}<span style="font-size:0.75rem;font-weight:500;opacity:0.65;"> 分</span></div>
+            <div style="font-size:0.72rem;opacity:0.65;margin-top:2px;">{html.escape(s_sub)}</div>
+        </div>
+        <div style="background:var(--secondary-background-color);border:1px solid rgba(128,128,128,0.22);border-top:3px solid #3b82f6;border-radius:10px;padding:10px 12px;">
+            <div style="font-size:0.74rem;opacity:0.7;font-weight:600;">② 第一層主管</div>
+            <div style="font-size:1.25rem;font-weight:800;margin-top:2px;">{html.escape(l1_val)}<span style="font-size:0.75rem;font-weight:500;opacity:0.65;"> 分</span></div>
+            <div style="font-size:0.72rem;opacity:0.65;margin-top:2px;">{html.escape(l1_sub)}</div>
+        </div>
+        <div style="background:var(--secondary-background-color);border:1px solid rgba(128,128,128,0.22);border-top:3px solid #06b6d4;border-radius:10px;padding:10px 12px;">
+            <div style="font-size:0.74rem;opacity:0.7;font-weight:600;">③ 第二層主管</div>
+            <div style="font-size:1.25rem;font-weight:800;margin-top:2px;">{html.escape(l2_val)}<span style="font-size:0.75rem;font-weight:500;opacity:0.65;">{'' if hide_l2 else ' 分'}</span></div>
+            <div style="font-size:0.72rem;opacity:0.65;margin-top:2px;">{html.escape(l2_sub)}</div>
+        </div>
+        <div style="background:var(--secondary-background-color);border:1.5px solid rgba(245,158,11,0.75);border-top:3px solid #f59e0b;border-radius:10px;padding:10px 12px;">
+            <div style="font-size:0.74rem;color:#d97706;font-weight:800;">④ 現場正式核定分數</div>
+            <div style="font-size:1.3rem;font-weight:800;margin-top:2px;">{html.escape(off_val)}<span style="font-size:0.76rem;font-weight:600;opacity:0.75;"> 分</span></div>
+            <div style="font-size:0.72rem;opacity:0.78;margin-top:2px;">{html.escape(off_sub)}</div>
+            {cliff_html}
+            {bonus_html}
+        </div>
+    </div>
+    """
+    return "\n".join(line.strip() for line in raw_html.splitlines() if line.strip())
+
+
 def render_supervisor_calibration_strip(targets: list[dict], rater_tier: str, compiled_map: dict):
     """極簡主管給分校準列（無多餘符號與刺眼顏色）"""
     scored = []
@@ -591,6 +701,7 @@ def render_evaluation_form_card(
     cur_tier_data = compiled_emp_state.get(rater_tier) or {}
     self_data = compiled_emp_state.get("SELF") or {}
     l1_data = compiled_emp_state.get("L1") or {}
+    l2_data = compiled_emp_state.get("L2") or {}
     gm_data = compiled_emp_state.get("GM_REC") or {}
 
     is_submitted = cur_tier_data.get("status") == "SUBMITTED"
@@ -654,6 +765,9 @@ def render_evaluation_form_card(
         with st.expander("查看評分舉例說明", expanded=False):
             st.markdown(RUBRIC_GUIDE_STAFF if rater_tier == "SELF" else RUBRIC_GUIDE_MANAGER)
 
+    # 主管批閱端頂部「四層計分明確看板」預留位（會隨下方點選即時更新）
+    four_tier_placeholder = st.empty()
+
     # 頂部單行吸頂進度與總分條
     sticky_placeholder = st.empty()
 
@@ -681,9 +795,15 @@ def render_evaluation_form_card(
     l1_raw = l1_data.get("raw_scores") or {}
     l1_notes = extract_item_notes(l1_raw)
 
-    # 主管端一鍵帶入稱職基準（純按鈕，零鍵盤干擾）
+    # 主管端一鍵快速帶入按鈕（純按鈕，零鍵盤干擾）
     if not read_only and rater_tier in ("L1", "L2"):
-        qb1, qb2, _ = st.columns([1.2, 1.2, 1.6])
+        has_l1_copy = (rater_tier == "L2") and any(parse_valid_score(l1_raw.get(it["key"])) is not None for it in items_schema if not it.get("optional"))
+        if has_l1_copy:
+            qb1, qb2, qb3 = st.columns([1.0, 1.0, 1.4])
+        else:
+            qb1, qb2, _ = st.columns([1.2, 1.2, 1.6])
+            qb3 = None
+
         if qb1.button("空白題先帶入 7.0", key=f"{key_prefix}_{period}_{eid}_{rater_tier}_qf70", use_container_width=True):
             for it in items_schema:
                 if not it.get("optional"):
@@ -698,6 +818,202 @@ def render_evaluation_form_card(
                     if st.session_state.get(wk) is None:
                         st.session_state[wk] = 7.5
             st.rerun()
+        if qb3 is not None and qb3.button(
+            f"一鍵複製一層（{target_emp['l1_manager']}）各題分數當草稿",
+            key=f"{key_prefix}_{period}_{eid}_{rater_tier}_qfcopyl1",
+            use_container_width=True,
+        ):
+            for it in items_schema:
+                if not it.get("optional"):
+                    l1_v = parse_valid_score(l1_raw.get(it["key"]))
+                    if l1_v is not None:
+                        wk = f"{key_prefix}_{period}_{eid}_{rater_tier}_sc_{it['key']}"
+                        st.session_state[wk] = float(l1_v)
+            st.toast(f"已帶入第一層（{target_emp['l1_manager']}）各題分數作為微調起點")
+            st.rerun()
+
+    # ==========================================================================
+    # 館長專屬：目標現場正式平均分 → 自動反推 14 題配分器（嚴格限 allow_gm_rec=True）
+    # ==========================================================================
+    if allow_gm_rec and not read_only and rater_tier in ("L1", "L2"):
+        undo_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_solver_undo"
+        with st.expander("🎯 館長專屬：目標現場正式平均分 → 自動反推 14 題配分器", expanded=False):
+            req_items_s = [it for it in items_schema if not it.get("optional")]
+            l1_tot_ref = l1_data.get("total_score")
+            if rater_tier == "L2" and l1_tot_ref is None:
+                st.info(f"第一層主管（{target_emp['l1_manager']}）尚未送出分數，須待一層有分數後方可依公式 (一層+二層)/2 精準反推。")
+            else:
+                st.caption("設定您希望這位同仁最終「現場正式核定分數（一、二層平均）」的落點，系統將依原版 Excel 逐題四捨五入規則精準反推您的 14 題建議配分（預覽確認後才會寫入）。")
+
+                t_inp_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_target_avg"
+                default_target = 80.0
+                if l1_tot_ref is not None:
+                    default_target = excel_round(max(65.0, min(95.0, round(float(l1_tot_ref) * 2) / 2.0)), 1)
+                if t_inp_key not in st.session_state:
+                    st.session_state[t_inp_key] = float(default_target)
+
+                # 快速等第目標按鈕
+                q_t1, q_t2, q_t3, q_t4, q_t5 = st.columns(5)
+                for q_col, q_val, q_lbl in [
+                    (q_t1, 75.0, "75.0 乙"),
+                    (q_t2, 78.0, "78.0 乙+"),
+                    (q_t3, 80.0, "80.0 甲"),
+                    (q_t4, 85.0, "85.0 甲+"),
+                    (q_t5, 90.0, "90.0 優"),
+                ]:
+                    if q_col.button(q_lbl, key=f"{t_inp_key}_btn_{q_val}", use_container_width=True):
+                        st.session_state[t_inp_key] = float(q_val)
+                        st.rerun()
+
+                sc1, sc2 = st.columns([1.2, 1.2])
+                target_final_val = sc1.number_input(
+                    "目標現場正式平均分（一、二層平均）",
+                    min_value=50.0,
+                    max_value=100.0,
+                    step=0.5,
+                    format="%.1f",
+                    key=t_inp_key,
+                )
+
+                if rater_tier == "L2":
+                    peer_score_val = float(l1_tot_ref)
+                    sc2.markdown(
+                        f"<div style='padding:8px 10px;border-radius:8px;background:var(--secondary-background-color);"
+                        f"border:1px solid rgba(128,128,128,0.22);margin-top:22px;font-size:0.84rem;'>"
+                        f"第一層（{html.escape(target_emp['l1_manager'])}）分數：<b>{peer_score_val:.1f} 分</b></div>",
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    peer_l2_saved = l2_data.get("total_score")
+                    peer_score_val = sc2.number_input(
+                        f"預期第二層（{target_emp['l2_manager']}）分數（預設同分）",
+                        min_value=50.0,
+                        max_value=100.0,
+                        value=float(peer_l2_saved) if peer_l2_saved is not None else float(target_final_val),
+                        step=0.5,
+                        format="%.1f",
+                        key=f"{key_prefix}_{period}_{eid}_L1_peer_est",
+                    )
+
+                opt_c1, opt_c2 = st.columns([1.4, 1.0])
+                solve_mode = opt_c1.radio(
+                    "配分策略",
+                    options=["profile", "flat"],
+                    format_func=lambda m: "保留強弱輪廓平移（推薦）" if m == "profile" else "均勻基準微調",
+                    horizontal=True,
+                    key=f"{key_prefix}_{period}_{eid}_{rater_tier}_solve_mode",
+                )
+                allow_tenth = opt_c2.checkbox(
+                    "允許 0.1 分微調（確保 100% 零尾差）",
+                    value=True,
+                    key=f"{key_prefix}_{period}_{eid}_{rater_tier}_allow_tenth",
+                )
+
+                # 收集基底分數：優先用目前草稿，若未填齊且為 L2 則以 L1 分數作強弱輪廓基底
+                cur_state_scores = {
+                    it["key"]: parse_valid_score(st.session_state.get(f"{key_prefix}_{period}_{eid}_{rater_tier}_sc_{it['key']}"))
+                    for it in req_items_s
+                }
+                cur_state_clean = {k: v for k, v in cur_state_scores.items() if v is not None}
+                if len(cur_state_clean) == len(req_items_s):
+                    solver_base = cur_state_clean
+                    base_desc = "目前草稿分數"
+                elif rater_tier == "L2" and sum(1 for it in req_items_s if parse_valid_score(l1_raw.get(it["key"])) is not None) == len(req_items_s):
+                    solver_base = {it["key"]: float(parse_valid_score(l1_raw.get(it["key"]))) for it in req_items_s}
+                    base_desc = f"第一層（{target_emp['l1_manager']}）強弱輪廓"
+                else:
+                    solver_base = cur_state_clean
+                    base_desc = "稱職均線基準"
+
+                solved = solve_target_tier_scores(
+                    items_schema=items_schema,
+                    target_final_score=float(target_final_val),
+                    peer_tier_score=peer_score_val,
+                    base_scores=solver_base,
+                    mode=solve_mode,
+                    allow_fine_tenth=bool(allow_tenth),
+                )
+
+                if not solved["feasible"]:
+                    st.error(solved["reason"])
+                else:
+                    m1, m2, m3 = st.columns(3)
+                    m1.metric(
+                        "本層反推目標總分",
+                        f"{solved['solved_my_total']:.1f} 分",
+                        delta=f"與另一層差 {solved['diff_from_peer']:+.1f}" if solved["diff_from_peer"] is not None else None,
+                    )
+                    m2.metric(
+                        "套用後現場正式平均",
+                        f"{solved['resulting_final_avg']:.1f} 分（{solved['resulting_grade']}）",
+                        delta="精準命中 0.0 誤差" if solved["exact_hit"] else f"差 {solved['resulting_final_avg'] - target_final_val:+.1f}",
+                    )
+                    b_prev = estimate_bonus_points_for_emp(target_emp, solved["resulting_final_avg"], period_meta.get("cutoff_date", "2026-12-31"))
+                    if b_prev["eligible"] and b_prev["total_pts"] is not None:
+                        m3.metric(
+                            "對應獎金點數預估",
+                            f"{b_prev['total_pts']:.2f} 點",
+                            delta=f"每 ±1 分 ≈ ±{b_prev['per_1pt_delta']:.2f} 點",
+                        )
+                    else:
+                        m3.metric("對應獎金點數", "不計入", delta=b_prev.get("reason", ""))
+
+                    if solved["divergence_warning"]:
+                        st.warning(
+                            f"⚠️ 紅隊提醒：此目標將使一、二層分數落差達 **{abs(solved['diff_from_peer']):.1f} 分（≥ 5.0 分分歧線）**，"
+                            f"建議先與 {target_emp['l1_manager'] if rater_tier == 'L2' else target_emp['l2_manager']} 確認對焦，再決定是否套用。"
+                        )
+
+                    if solved["evidence_items"]:
+                        ev_list_txt = "、".join(f"{x['seq']}.{x['title']}({x['score']:.1f})" for x in solved["evidence_items"][:6])
+                        more_ev = f" 等共 {len(solved['evidence_items'])} 題" if len(solved["evidence_items"]) > 6 else ""
+                        st.caption(f"事蹟提醒：套用後有 {len(solved['evidence_items'])} 題達 ≥8.0 或 ≤6.9（{ev_list_txt}{more_ev}），送出前須補寫簡短事蹟說明。")
+
+                    # 展開 14 題預覽明細
+                    prev_rows = []
+                    for it in req_items_s:
+                        k = it["key"]
+                        old_v = cur_state_clean.get(k)
+                        l1_v = parse_valid_score(l1_raw.get(k)) if rater_tier == "L2" else None
+                        new_v = solved["solved_scores"][k]
+                        flag_txt = "需事蹟(≥8.0)" if new_v >= 8.0 else ("需說明(≤6.9)" if new_v <= 6.9 else "稱職區")
+                        row_d = {
+                            "題目": f"{it['seq']}.{it['title']}",
+                            "權重": f"{int(round(float(it['weight']) * 100))}%",
+                            "目前草稿": f"{old_v:.1f}" if old_v is not None else "—",
+                            "反推建議分": f"{new_v:.1f}",
+                            "門檻": flag_txt,
+                        }
+                        if rater_tier == "L2":
+                            row_d["一層分"] = f"{l1_v:.1f}" if l1_v is not None else "—"
+                        prev_rows.append(row_d)
+                    st.caption(f"配分基底：{base_desc}")
+                    st.dataframe(pd.DataFrame(prev_rows), use_container_width=True, hide_index=True, height=220)
+
+                    ab1, ab2 = st.columns([1.4, 1.0])
+                    if ab1.button(
+                        f"✅ 一鍵套用配分（本層 {solved['solved_my_total']:.1f} → 正式 {solved['resulting_final_avg']:.1f}）",
+                        type="primary",
+                        key=f"{key_prefix}_{period}_{eid}_{rater_tier}_apply_solver",
+                        use_container_width=True,
+                    ):
+                        # 備份套用前草稿以支援一鍵復原
+                        st.session_state[undo_key] = {
+                            it["key"]: st.session_state.get(f"{key_prefix}_{period}_{eid}_{rater_tier}_sc_{it['key']}")
+                            for it in req_items_s
+                        }
+                        for k_s, v_s in solved["solved_scores"].items():
+                            st.session_state[f"{key_prefix}_{period}_{eid}_{rater_tier}_sc_{k_s}"] = float(v_s)
+                        st.toast(f"已套用反推配分！現場正式平均預計為 {solved['resulting_final_avg']:.1f} 分（{solved['resulting_grade']}）")
+                        st.rerun()
+
+                    if st.session_state.get(undo_key) is not None:
+                        if ab2.button("↩️ 復原套用前分數", key=f"{key_prefix}_{period}_{eid}_{rater_tier}_undo_solver", use_container_width=True):
+                            prev_bk = st.session_state.pop(undo_key, {})
+                            for k_b, v_b in prev_bk.items():
+                                st.session_state[f"{key_prefix}_{period}_{eid}_{rater_tier}_sc_{k_b}"] = v_b
+                            st.toast("已還原至套用前分數")
+                            st.rerun()
 
     live_scores = {}
     live_notes = {}
@@ -905,14 +1221,39 @@ def render_evaluation_form_card(
     mgr_avg_part = ""
     if rater_tier == "L2" and l1_data.get("total_score") is not None and live_calc["total_score"] is not None:
         fin_sim = compute_final_manager_summary(l1_data["total_score"], live_calc["total_score"], target_emp["l2_manager"])
-        mgr_avg_part = f" · 核定均分 {fin_sim['mgr_avg']:.1f}"
+        mgr_avg_part = f" · 現場正式均分 <b>{fin_sim['mgr_avg']:.1f}</b> ({fin_sim['grade']})"
+
+    # 即時更新頂部「四層計分明確看板」（主管端顯示，一層副組長盲評時自動遮罩二層分數）
+    if rater_tier in ("L1", "L2"):
+        live_self_tot = self_data.get("total_score")
+        live_l1_tot = live_calc["total_score"] if rater_tier == "L1" else l1_data.get("total_score")
+        live_l2_tot = live_calc["total_score"] if rater_tier == "L2" else l2_data.get("total_score")
+        s_st_lbl = "已送出" if self_data.get("status") == "SUBMITTED" else ("草稿" if self_data.get("raw_scores") else "未填")
+        l1_st_lbl = ("已送出" if l1_data.get("status") == "SUBMITTED" else ("評分中" if rater_tier == "L1" and live_l1_tot is not None else "待評"))
+        l2_st_lbl = ("已送出" if l2_data.get("status") == "SUBMITTED" else ("評分中" if rater_tier == "L2" and live_l2_tot is not None else "待評"))
+        hide_l2_flag = (rater_tier == "L1" and not allow_gm_rec)
+        four_tier_placeholder.markdown(
+            render_four_tier_score_banner(
+                target_emp=target_emp,
+                self_total=live_self_tot,
+                l1_total=live_l1_tot,
+                l2_total=live_l2_tot,
+                self_status=s_st_lbl,
+                l1_status=l1_st_lbl,
+                l2_status=l2_st_lbl,
+                hide_l2=hide_l2_flag,
+                cutoff_date_str=period_meta.get("cutoff_date", "2026-12-31"),
+                show_bonus_hint=bool(allow_gm_rec),
+            ),
+            unsafe_allow_html=True,
+        )
 
     if not is_self_done_view:
         sticky_placeholder.markdown(
             f"""
             <div class="ev-sticky">
                 <span>已完成 <b>{live_calc['req_filled']}/{live_calc['req_total']}</b> 題{ev_part}</span>
-                <span>合計 <b>{tot_disp}</b> {f'({g_disp})' if g_disp else ''}{mgr_avg_part}</span>
+                <span>本層 <b>{tot_disp}</b> {f'({g_disp})' if g_disp else ''}{mgr_avg_part}</span>
             </div>
             """,
             unsafe_allow_html=True,

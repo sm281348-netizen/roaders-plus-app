@@ -24,6 +24,11 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+import hr_eval_engine as _hr_eval_engine_mod
+
+if getattr(_hr_eval_engine_mod, "_ENGINE_V5_TAG", "") != "v5.0":
+    _hr_eval_engine_mod = importlib.reload(_hr_eval_engine_mod)
+
 from hr_eval_engine import (
     EMPLOYEE_ROSTER_COLS,
     analyze_employee_talent_profile,
@@ -33,6 +38,7 @@ from hr_eval_engine import (
     clean_emp_id,
     clear_eval_caches,
     compile_period_state,
+    compute_final_manager_summary,
     excel_round,
     export_filled_hr_workbook,
     extract_item_notes,
@@ -50,12 +56,21 @@ from hr_eval_engine import (
     sync_eval_to_bonus_config,
     update_period_settings,
 )
+import hr_eval_portal as _hr_eval_portal_mod
+
+if getattr(_hr_eval_portal_mod, "_PORTAL_V5_TAG", "") != "v5.0":
+    _hr_eval_portal_mod = importlib.reload(_hr_eval_portal_mod)
+
 import hr_eval_rpg as _hr_eval_rpg_mod
 
 if getattr(_hr_eval_rpg_mod, "_RPG_UI_VERSION", "") != "v4.2":
     _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
 
-from hr_eval_portal import render_evaluation_form_card, render_supervisor_calibration_strip
+from hr_eval_portal import (
+    render_evaluation_form_card,
+    render_four_tier_score_banner,
+    render_supervisor_calibration_strip,
+)
 from hr_eval_rpg import (
     compute_employee_rpg_profile,
     compute_guild_distribution,
@@ -381,10 +396,15 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                 | view_df["l2_manager"].str.contains(q, case=False, na=False)
             ]
 
+        cliff_df = df_ana[df_ana["cliff_warning"].astype(str).str.strip() != ""]
+        if not cliff_df.empty:
+            c_items = [f"**{r['name']}**（{r['mgr_avg']:.1f} 分，{r['cliff_warning']}）" for _, r in cliff_df.iterrows()]
+            st.warning(f"🔔 **等第懸崖提醒（共 {len(cliff_df)} 位）**：" + "、".join(c_items) + " — 建議於複評定案前確認是否微調跨線。")
+
         disp_cols = [
             "seq", "stage", "dept_short", "emp_id", "name", "eval_role",
             "self_status", "self_total", "l1_manager", "l1_status", "l1_total",
-            "l2_manager", "l2_status", "l2_total", "mgr_avg", "grade", "gm_rec_cat",
+            "l2_manager", "l2_status", "l2_total", "mgr_avg", "official_status", "grade", "cliff_warning", "gm_rec_cat",
         ]
         st.dataframe(
             view_df[disp_cols],
@@ -398,15 +418,17 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                 "name": st.column_config.TextColumn("姓名", width="small"),
                 "eval_role": st.column_config.TextColumn("考核職位"),
                 "self_status": st.column_config.TextColumn("自評狀態", width="small"),
-                "self_total": st.column_config.NumberColumn("自評分", format="%.1f"),
+                "self_total": st.column_config.NumberColumn("① 自評分", format="%.1f"),
                 "l1_manager": st.column_config.TextColumn("第一層主管", width="small"),
                 "l1_status": st.column_config.TextColumn("一層狀態", width="small"),
-                "l1_total": st.column_config.NumberColumn("一層分", format="%.1f"),
+                "l1_total": st.column_config.NumberColumn("② 一層分", format="%.1f"),
                 "l2_manager": st.column_config.TextColumn("第二層主管", width="small"),
                 "l2_status": st.column_config.TextColumn("二層狀態", width="small"),
-                "l2_total": st.column_config.NumberColumn("二層分", format="%.1f"),
-                "mgr_avg": st.column_config.NumberColumn("主管平均", format="%.1f"),
+                "l2_total": st.column_config.NumberColumn("③ 二層分", format="%.1f"),
+                "mgr_avg": st.column_config.NumberColumn("④ 現場正式分數(一二層均)", format="%.1f"),
+                "official_status": st.column_config.TextColumn("正式定案", width="small"),
                 "grade": st.column_config.TextColumn("等第", width="small"),
+                "cliff_warning": st.column_config.TextColumn("等第臨界提醒"),
                 "gm_rec_cat": st.column_config.TextColumn("館長建議"),
             },
         )
@@ -521,6 +543,53 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
         gm_name = gm_emp["name"] if gm_emp else "余冠傑"
         gm_id = gm_emp["emp_id"] if gm_emp else "GM"
 
+        # ⚖️ 跨部門一層主管寬嚴度與現場正式均分校準表（協助館長複評前對齊各組給分標準）
+        with st.expander("⚖️ 跨部門一層主管寬嚴度與「現場正式核定均分」校準表（點擊展開）", expanded=False):
+            cal_rows = []
+            for l1_mgr, grp in df_ana.groupby("l1_manager"):
+                l1_s = grp["l1_total"].dropna()
+                l2_s = grp["l2_total"].dropna()
+                off_s = grp["mgr_avg"].dropna()
+                fin_s = grp[grp["is_final"] == True]
+                a_plus_cnt = int((off_s >= 80.0).sum()) if not off_s.empty else 0
+                cal_rows.append({
+                    "第一層主管": l1_mgr,
+                    "管轄部門": "／".join(sorted(grp["dept_short"].unique().tolist())),
+                    "受評人數": len(grp),
+                    "一層已評": f"{len(l1_s)}/{len(grp)}",
+                    "一層均分": round(float(l1_s.mean()), 1) if not l1_s.empty else None,
+                    "二層均分": round(float(l2_s.mean()), 1) if not l2_s.empty else None,
+                    "現場正式均分": round(float(off_s.mean()), 1) if not off_s.empty else None,
+                    "已正式定案": f"{len(fin_s)}/{len(grp)}",
+                    "甲等以上占比": f"{a_plus_cnt}/{len(off_s)} ({round(a_plus_cnt / len(off_s) * 100)}%)" if not off_s.empty else "—",
+                })
+            if cal_rows:
+                st.dataframe(
+                    pd.DataFrame(cal_rows),
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "一層均分": st.column_config.NumberColumn("一層均分", format="%.1f"),
+                        "二層均分": st.column_config.NumberColumn("二層均分", format="%.1f"),
+                        "現場正式均分": st.column_config.NumberColumn("現場正式均分", format="%.1f"),
+                    },
+                )
+                st.caption("💡 複評前可比對蔡彤妤（房務）、陳美蓁（櫃檯）、李玉涵（餐飲）三組的一層均分落差，利用下方「目標正式分數反推配分器」拉齊全館公平基準。")
+
+        def _fmt_emp_option_4tier(emp_d: dict, tier_chk: str) -> str:
+            c_e = compiled_map.get(emp_d["emp_id"], {})
+            st_ok = (c_e.get(tier_chk) or {}).get("status") == "SUBMITTED"
+            s_t = (c_e.get("SELF") or {}).get("total_score")
+            l1_t = (c_e.get("L1") or {}).get("total_score")
+            l2_t = (c_e.get("L2") or {}).get("total_score")
+            fin_e = compute_final_manager_summary(l1_t, l2_t, emp_d.get("l2_manager", ""))
+            s_tx = f"{s_t:.1f}" if s_t is not None else "—"
+            l1_tx = f"{l1_t:.1f}" if l1_t is not None else "—"
+            l2_tx = f"{l2_t:.1f}" if l2_t is not None else "—"
+            off_tx = f"{fin_e['mgr_avg']:.1f}({fin_e['grade']})" if fin_e["mgr_avg"] is not None else "—"
+            badge = "🟢已評" if st_ok else ("🔵待複評" if tier_chk == "L2" else "🟠待評")
+            return f"{badge} ｜ {emp_d['dept_short']} - {emp_d['name']}（{emp_d['eval_role']}）｜ 自評 {s_tx} · 一層 {l1_tx} · 二層 {l2_tx} · 正式 {off_tx}"
+
         mode_opts = [
             f"👔 館長擔任「第一層主管」初評（直屬同仁）",
             f"🏛️ 館長擔任「第二層主管」複評（跨組複評＋調薪建議）",
@@ -538,10 +607,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                 sel_i = st.selectbox(
                     f"選擇直屬受評同仁（共 {len(t_list)} 人）：",
                     options=list(range(len(t_list))),
-                    format_func=lambda i: (
-                        f"{'🟢已評' if (compiled_map.get(t_list[i]['emp_id'], {}).get('L1') or {}).get('status') == 'SUBMITTED' else '🟠待評'} ｜ "
-                        f"{t_list[i]['dept_short']} - {t_list[i]['name']}（{t_list[i]['eval_role']}）"
-                    ),
+                    format_func=lambda i: _fmt_emp_option_4tier(t_list[i], "L1"),
                     key="hrd_gm_l1_sel",
                 )
                 render_evaluation_form_card(
@@ -559,10 +625,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
                 sel_i = st.selectbox(
                     f"選擇跨組複評同仁（共 {len(t_list)} 人）：",
                     options=list(range(len(t_list))),
-                    format_func=lambda i: (
-                        f"{'🟢已複評' if (compiled_map.get(t_list[i]['emp_id'], {}).get('L2') or {}).get('status') == 'SUBMITTED' else '🔵待複評'} ｜ "
-                        f"{t_list[i]['dept_short']} - {t_list[i]['name']}（一層：{t_list[i]['l1_manager']}）"
-                    ),
+                    format_func=lambda i: _fmt_emp_option_4tier(t_list[i], "L2"),
                     key="hrd_gm_l2_sel",
                 )
                 render_evaluation_form_card(
@@ -861,7 +924,24 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
         d_self_notes = extract_item_notes((d_state.get("SELF") or {}).get("raw_scores"))
         d_self_subs = extract_sub_scores((d_state.get("SELF") or {}).get("raw_scores"))
 
-        # 0. 一頁式「1-on-1 面談引導簡報卡（One-Page Briefing）」
+        # 0. 四層計分明確看板（自評 / 一層 / 二層 / 現場正式核定平均分＋獎金點數預估）
+        st.markdown(
+            render_four_tier_score_banner(
+                target_emp=d_emp,
+                self_total=(d_state.get("SELF") or {}).get("total_score"),
+                l1_total=(d_state.get("L1") or {}).get("total_score"),
+                l2_total=(d_state.get("L2") or {}).get("total_score"),
+                self_status=("已送出" if (d_state.get("SELF") or {}).get("status") == "SUBMITTED" else "未交"),
+                l1_status=("已送出" if (d_state.get("L1") or {}).get("status") == "SUBMITTED" else "待評"),
+                l2_status=("已送出" if (d_state.get("L2") or {}).get("status") == "SUBMITTED" else "待評"),
+                hide_l2=False,
+                cutoff_date_str=cur_meta.get("cutoff_date", "2026-12-31"),
+                show_bonus_hint=True,
+            ),
+            unsafe_allow_html=True,
+        )
+
+        # 1. 一頁式「1-on-1 面談引導簡報卡（One-Page Briefing）」
         if d_prof["mgr_div_flag"]:
             st.error(f"🚨 **面談前必讀警示**：{d_prof['mgr_div_flag']}")
 
@@ -1080,6 +1160,25 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
     # Tab 5: 獎金池一鍵同步、歷年封存歸檔 & 原版人資 Excel 無損回填匯出
     # --------------------------------------------------------------------------
     with t_export:
+        # ✅ 匯出總部前 5 項防呆體檢清單（Pre-Flight Audit Checklist）
+        n_tot_r = len(df_ana)
+        n_all_done = int((df_ana["stage"] == "🟢 已完評").sum())
+        div_list_ex = df_ana[df_ana["mgr_div_flag"].astype(str).str.strip() != ""]["name"].tolist()
+        cliff_list_ex = [f"{r['name']}({r['mgr_avg']:.1f})" for _, r in df_ana[df_ana["cliff_warning"].astype(str).str.strip() != ""].iterrows()]
+        miss_fb_l1 = df_ana[(df_ana["l1_status"] == "已送出") & (df_ana["l1_feedback_cat"].astype(str).str.strip() == "")]["name"].tolist()
+        miss_fb_l2 = df_ana[(df_ana["l2_status"] == "已送出") & (df_ana["l2_feedback_cat"].astype(str).str.strip() == "")]["name"].tolist()
+        miss_fb_all = sorted(list(set(miss_fb_l1 + miss_fb_l2)))
+
+        pf_lines = [
+            f"- {'✅' if n_all_done == n_tot_r else '⏳'} **全館三層完評進度**：`{n_all_done} / {n_tot_r}` 位已正式定案" + ("" if n_all_done == n_tot_r else "（尚有未完評同仁，若要給總部補填二層仍可先下載半成品）"),
+            f"- {'✅' if not div_list_ex else '🚨'} **一二層分歧檢核（≥ 5.0 分）**：" + ("全館無重大分歧" if not div_list_ex else f"共 {len(div_list_ex)} 位需先與一層主管對焦（{'、'.join(div_list_ex)}）"),
+            f"- {'✅' if not cliff_list_ex else '🔔'} **等第懸崖邊界檢核（69.5/79.5/89.5）**：" + ("無同仁落於等第臨界懸崖" if not cliff_list_ex else f"共 {len(cliff_list_ex)} 位差 0.1–0.5 分跨等第（{'、'.join(cliff_list_ex)}）"),
+            f"- {'✅' if not miss_fb_all else '⚠️'} **主管反饋類別完整度**：" + ("所有已送出主管紀錄皆具反饋類別" if not miss_fb_all else f"以下紀錄缺反饋類別：{'、'.join(miss_fb_all)}"),
+            f"- {'✅' if n_all_done > 0 else '💡'} **獎金試算池同步**：全館完評定案後，請點擊右側「一鍵推送至獎金發放與試算系統」對齊最新現場正式核定分數。",
+        ]
+        with st.expander(f"✅ 匯出總部前 5 項防呆體檢清單（完評 {n_all_done}/{n_tot_r}｜分歧 {len(div_list_ex)}｜懸崖 {len(cliff_list_ex)}）", expanded=True):
+            st.markdown("\n".join(pf_lines))
+
         ex_c1, ex_c2 = st.columns(2)
 
         with ex_c1:

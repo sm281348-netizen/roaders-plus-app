@@ -27,6 +27,7 @@ import streamlit as st
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCAL_CACHE_DIR = os.path.join(APP_DIR, "data", "hr_eval_cache")
+_ENGINE_V5_TAG = "v5.0"
 
 # Google Sheets 專屬工作表名稱（自動建立，免手動開表）
 WS_META = "eval_period_meta"
@@ -528,6 +529,233 @@ def compute_final_manager_summary(l1_total: float | None, l2_total: float | None
         "mgr_avg": avg_val,
         "grade": compute_grade(avg_val),
         "is_final": is_final,
+    }
+
+
+def get_cliff_edge_warning(score: float | None) -> str:
+    """偵測是否落於等第懸崖邊緣（69.5-69.9 / 79.5-79.9 / 89.5-89.9），避免因 0.1 分尾差意外掉等第"""
+    if score is None:
+        return ""
+    s = float(score)
+    if 89.5 <= s < 90.0:
+        return f"距優等(90.0)僅差 {90.0 - s:.1f} 分"
+    if 79.5 <= s < 80.0:
+        return f"距甲等(80.0)僅差 {80.0 - s:.1f} 分"
+    if 69.5 <= s < 70.0:
+        return f"距乙等(70.0)僅差 {70.0 - s:.1f} 分"
+    return ""
+
+
+def estimate_bonus_points_for_emp(
+    emp: dict,
+    official_score: float | None,
+    cutoff_date_str: str = "2026-12-31",
+) -> dict:
+    """
+    對齊 app.py『獎金發放與試算系統（模型 B：純點數積分制）』真實公式：
+      個人總點數 = (職位點數 A + 年資點數 B) × (現場正式核定分數 / 100)
+    供館長於評分與反推落點當下即時預估獎金點數影響。
+    """
+    name = str(emp.get("name") or "").strip()
+    role_txt = f"{emp.get('eval_role', '')} {emp.get('title', '')}".strip()
+
+    if name == "余冠傑" or "館長" in str(emp.get("eval_role") or ""):
+        return {"eligible": False, "reason": "管理職不列入基層獎金池", "pos_pts": 0.0, "tenure_pts": 0.0, "total_pts": None}
+
+    # 職位基準點數 (A)：完全對齊 app.py 規則
+    if any(k in role_txt for k in ("房務主管", "組長", "大廳經理")) and "副組長" not in role_txt:
+        pos_pts = 18.0
+    elif "副組長" in role_txt or "副房務長" in role_txt:
+        pos_pts = 15.0
+    elif any(k in role_txt for k in ("職代", "領班", "領台", "內場", "工務")) and "房務員" not in str(emp.get("eval_role") or "") and "專員" not in str(emp.get("eval_role") or ""):
+        pos_pts = 13.0
+    else:
+        pos_pts = 10.0
+
+    # 年資點數 (B)：精確至小數兩位，最高上限 10 點；未滿 180 天不具資格
+    hd = pd.to_datetime(emp.get("hire_date", ""), errors="coerce")
+    cd = pd.to_datetime(cutoff_date_str or "2026-12-31", errors="coerce")
+    if pd.notna(hd) and pd.notna(cd):
+        t_days = int((cd - hd).days)
+        if t_days < 180:
+            return {"eligible": False, "reason": f"年資 {t_days} 天未滿 180 天", "pos_pts": pos_pts, "tenure_pts": 0.0, "total_pts": None}
+        tenure_pts = round(min(10.0, max(0.0, t_days / 365.25)), 2)
+    else:
+        tenure_pts = 1.0
+
+    base_pts = round(pos_pts + tenure_pts, 2)
+    tot_pts = round(base_pts * (float(official_score) / 100.0), 2) if official_score is not None else None
+    per_1pt_delta = round(base_pts * 0.01, 3)
+    return {
+        "eligible": True,
+        "reason": "",
+        "pos_pts": pos_pts,
+        "tenure_pts": tenure_pts,
+        "base_pts": base_pts,
+        "total_pts": tot_pts,
+        "per_1pt_delta": per_1pt_delta,
+    }
+
+
+def solve_target_tier_scores(
+    items_schema: list[dict],
+    target_final_score: float,
+    peer_tier_score: float | None = None,
+    base_scores: dict | None = None,
+    mode: str = "profile",
+    allow_fine_tenth: bool = True,
+    min_score: float = 5.0,
+    max_score: float = 10.0,
+) -> dict:
+    """
+    館長專屬「目標現場正式核定分數 → 零尾差反推 14 題配分求解器」。
+    嚴格使用 calculate_tier_scores() 與 compute_final_manager_summary()（Excel ROUND_HALF_UP）驗算，
+    確保套用後之 (一層 + 二層) / 2 四捨五入結果精準命中 target_final_score。
+    """
+    req_items = [it for it in items_schema if not it.get("optional", False)]
+    if not req_items:
+        return {"feasible": False, "reason": "查無有效必評題目。"}
+
+    t_final = excel_round(float(target_final_score), 1)
+    if peer_tier_score is not None:
+        req_my_total = excel_round(2.0 * t_final - float(peer_tier_score), 1)
+    else:
+        req_my_total = t_final
+
+    # 理論區間檢查（不含選填加分項）
+    min_possible = calculate_tier_scores(
+        items_schema, {it["key"]: min_score for it in req_items}, allow_bonus=False
+    )["total_score"]
+    max_possible = calculate_tier_scores(
+        items_schema, {it["key"]: max_score for it in req_items}, allow_bonus=False
+    )["total_score"]
+
+    if req_my_total < min_possible or req_my_total > max_possible:
+        return {
+            "feasible": False,
+            "reason": (
+                f"若欲使現場正式平均落在 {t_final:.1f} 分（對照另一層 {peer_tier_score:.1f} 分），"
+                f"本層需給出 {req_my_total:.1f} 分，已超出合理給分區間（{min_possible:.1f}–{max_possible:.1f}）。"
+                f"建議先與另一層主管溝通調整分數。"
+            ),
+            "required_my_total": req_my_total,
+            "diff_from_peer": excel_round(req_my_total - peer_tier_score, 1) if peer_tier_score is not None else None,
+        }
+
+    # 建立基底分數（profile 模式保留原本強弱輪廓；flat 模式從均線起步）
+    clean_base = {}
+    if base_scores:
+        for it in req_items:
+            v = parse_valid_score(base_scores.get(it["key"]))
+            if v is not None:
+                clean_base[it["key"]] = float(v)
+
+    if mode == "profile" and len(clean_base) == len(req_items):
+        orig_profile = dict(clean_base)
+        base_tot = calculate_tier_scores(items_schema, orig_profile, allow_bonus=False)["total_score"]
+        shift = (req_my_total - base_tot) / 10.0
+        cur = {}
+        for it in req_items:
+            k = it["key"]
+            v = max(min_score, min(max_score, orig_profile[k] + shift))
+            cur[k] = excel_round(round(v * 2.0) / 2.0, 1)
+    else:
+        orig_profile = {it["key"]: clean_base.get(it["key"], 7.5) for it in req_items}
+        base_v = max(min_score, min(max_score, round((req_my_total / 10.0) * 2.0) / 2.0))
+        cur = {it["key"]: excel_round(base_v, 1) for it in req_items}
+
+    def _eval_state(sc_map: dict) -> tuple[float, float]:
+        tot = calculate_tier_scores(items_schema, sc_map, allow_bonus=False)["total_score"]
+        if peer_tier_score is not None:
+            fin = compute_final_manager_summary(peer_tier_score, tot, "L2")["mgr_avg"]
+        else:
+            fin = tot
+        return float(tot), float(fin)
+
+    def _crosses_evidence(old_v: float, new_v: float) -> bool:
+        old_ev = (old_v >= 8.0 or old_v <= 6.9)
+        new_ev = (new_v >= 8.0 or new_v <= 6.9)
+        return (not old_ev) and new_ev
+
+    def _greedy_refine(step_sz: float, max_iters: int):
+        for _ in range(max_iters):
+            cur_tot, cur_fin = _eval_state(cur)
+            err_tot = req_my_total - cur_tot
+            if abs(err_tot) < 1e-6:
+                break
+            direction = 1.0 if err_tot > 0 else -1.0
+            best_key = None
+            best_val = None
+            best_rank = None
+
+            for it in req_items:
+                k = it["key"]
+                cand_v = excel_round(cur[k] + direction * step_sz, 1)
+                if cand_v < min_score - 1e-6 or cand_v > max_score + 1e-6:
+                    continue
+                trial = dict(cur)
+                trial[k] = cand_v
+                n_tot, n_fin = _eval_state(trial)
+                new_err = abs(req_my_total - n_tot)
+                if new_err >= abs(err_tot) - 1e-9:
+                    continue
+                # 優先順序：誤差最小 > 命中正式平均 > 不無故跨過 >=8.0 / <=6.9 事蹟線 > 貼近原輪廓
+                fin_err = abs(t_final - n_fin)
+                ev_pen = 1 if _crosses_evidence(orig_profile[k], cand_v) else 0
+                drift_pen = abs(cand_v - orig_profile[k])
+                rank = (round(new_err, 4), round(fin_err, 4), ev_pen, round(drift_pen, 3))
+                if best_rank is None or rank < best_rank:
+                    best_rank = rank
+                    best_key = k
+                    best_val = cand_v
+
+            if best_key is None:
+                break
+            cur[best_key] = best_val
+
+    # Phase 1：以 0.5 級距逼近（保持乾淨整數／半整數為主）
+    _greedy_refine(0.5, 60)
+
+    # Phase 2：若允許小數 1 位微調，精準消除 0.1–0.3 尾差，確保 100% 命中目標正式平均分
+    if allow_fine_tenth:
+        _greedy_refine(0.1, 60)
+
+    solved_tot, solved_fin = _eval_state(cur)
+    diff_peer = excel_round(solved_tot - float(peer_tier_score), 1) if peer_tier_score is not None else None
+    div_warn = (diff_peer is not None and abs(diff_peer) >= 5.0)
+
+    evidence_items = []
+    changed_items = []
+    for it in req_items:
+        k = it["key"]
+        nv = cur[k]
+        ov = clean_base.get(k)
+        if nv >= 8.0 or nv <= 6.9:
+            evidence_items.append({"key": k, "seq": it["seq"], "title": it["title"], "score": nv})
+        if ov is None or abs(nv - ov) > 1e-6:
+            changed_items.append({
+                "key": k,
+                "seq": it["seq"],
+                "title": it["title"],
+                "weight_pct": int(round(float(it["weight"]) * 100)),
+                "old_score": ov,
+                "new_score": nv,
+            })
+
+    return {
+        "feasible": True,
+        "reason": "",
+        "target_final_score": t_final,
+        "required_my_total": req_my_total,
+        "solved_my_total": solved_tot,
+        "resulting_final_avg": solved_fin,
+        "resulting_grade": compute_grade(solved_fin),
+        "exact_hit": abs(solved_fin - t_final) < 1e-6,
+        "solved_scores": cur,
+        "diff_from_peer": diff_peer,
+        "divergence_warning": div_warn,
+        "evidence_items": evidence_items,
+        "changed_items": changed_items,
     }
 
 
@@ -1291,6 +1519,8 @@ def build_period_analytics_df(roster: list[dict], compiled_map: dict) -> pd.Data
             "l2_total": l2_tot,
             "mgr_avg": mgr_avg,
             "is_final": fin["is_final"],
+            "official_status": ("✅ 正式定案" if fin["is_final"] else ("⏳ 單層暫估" if mgr_avg is not None else "—")),
+            "cliff_warning": get_cliff_edge_warning(mgr_avg),
             "grade": fin["grade"],
             "self_mgr_gap": gap,
             "task_avg_10": profile["task_avg_10"],
