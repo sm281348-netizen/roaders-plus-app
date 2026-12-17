@@ -56,7 +56,7 @@ import hr_eval_rpg as _hr_eval_rpg_mod
 if getattr(_hr_eval_rpg_mod, "_RPG_UI_VERSION", "") != "v4.2":
     _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
 
-_PORTAL_V5_TAG = "v5.1"
+_PORTAL_V5_TAG = "v5.2"
 
 from hr_eval_rpg import (
     build_line_share_card_text,
@@ -757,7 +757,7 @@ def render_evaluation_form_card(
     else:
         # 精簡單行評分基準（預設不展開長文）
         ev_rule_note = (
-            "館長二層複評：評 8.0 分以上免填逐題說明（僅 6.9 以下須簡述待改善處）；整體評語於第 3 頁填寫即可。"
+            "館長二層複評：評 8.0 分以上免填逐題說明（僅 6.9 以下須簡述）；主管反饋與整體總結皆為選填。"
             if gm_l2_skip_high_ev
             else "單項平均達 8.0 以上或 6.9 以下時，須簡述具體案例或待改善處。"
         )
@@ -1334,12 +1334,12 @@ def render_evaluation_form_card(
                     unsafe_allow_html=True,
                 )
 
-            st.markdown("##### 主管反饋")
+            st.markdown("##### 主管反饋（館長選填）" if allow_gm_rec else "##### 主管反饋")
             saved_cat = (mem_draft.get("fb_cat") if (not read_only and "fb_cat" in mem_draft) else None) or cur_tier_data.get("feedback_category", "")
             cat_idx = FEEDBACK_CATEGORIES.index(saved_cat) if saved_cat in FEEDBACK_CATEGORIES else None
             # 使用 st.radio 取代 selectbox，手機點選零鍵盤彈出
             fb_cat_val = st.radio(
-                "反饋類別（必選）",
+                "反饋類別（選填，可不選直接送出）" if allow_gm_rec else "反饋類別（必選）",
                 options=FEEDBACK_CATEGORIES,
                 index=cat_idx,
                 disabled=read_only,
@@ -1351,9 +1351,9 @@ def render_evaluation_form_card(
             if fbman_key not in st.session_state:
                 st.session_state[fbman_key] = mem_draft.get("manual_summary", saved_manual) if not read_only else saved_manual
             manual_summary_val = st.text_area(
-                "整體總結補充（若全數落在 7.0–7.9 則此欄必填）",
+                "整體總結補充（選填，可留白直接送出）" if allow_gm_rec else "整體總結補充（若全數落在 7.0–7.9 則此欄必填）",
                 height=90,
-                placeholder="補充整體表現總結或下期期許",
+                placeholder="補充整體表現總結或下期期許（選填）" if allow_gm_rec else "補充整體表現總結或下期期許",
                 disabled=read_only,
                 key=fbman_key,
             )
@@ -1471,7 +1471,7 @@ def render_evaluation_form_card(
                     ev_more = f" 等共 {len(missing_ev_titles)} 題" if len(missing_ev_titles) > 5 else ""
                     ev_err_prefix = "評分 ≤6.9 須填寫待改善說明" if gm_l2_skip_high_ev else "評分 ≥8.0 或 ≤6.9 須填寫事蹟說明"
                     errors.append(f"{ev_err_prefix}，尚缺：{ev_miss_str}{ev_more}")
-                if rater_tier in ("L1", "L2"):
+                if rater_tier in ("L1", "L2") and not allow_gm_rec:
                     if not str(fb_cat_val).strip():
                         errors.append("請選擇反饋類別。")
                     if not str(fb_txt_val).strip():
