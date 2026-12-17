@@ -1257,8 +1257,25 @@ st.set_page_config(
     initial_sidebar_state="collapsed" if (st.session_state.get("ui_mode") == "mobile" or _qp_mode == "eval") else "auto",
 )
 
+def _ensure_fresh_hr_eval_modules():
+    import importlib, sys
+    _mods = ("hr_eval_engine", "hr_eval_rpg", "hr_eval_portal", "hr_eval_dashboard")
+    _mtimes = st.session_state.setdefault("_hr_eval_mod_mtimes", {})
+    _dirty = False
+    for _mn in _mods:
+        _mp = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{_mn}.py")
+        _mt = os.path.getmtime(_mp) if os.path.exists(_mp) else 0
+        if _mtimes.get(_mn) != _mt:
+            _dirty = True
+            _mtimes[_mn] = _mt
+    if _dirty:
+        for _mn in _mods:
+            if _mn in sys.modules:
+                importlib.reload(sys.modules[_mn])
+
 # 隔離式電子考核入口（於管理員密碼鎖前攔截，徹底隔離營運與薪資機密）
 if _qp_mode == "eval":
+    _ensure_fresh_hr_eval_modules()
     from hr_eval_portal import render_eval_portal
     render_eval_portal()
     st.stop()
@@ -9040,26 +9057,6 @@ if selected_page == "🛒 菜價分析":
                 "⭐ 經常性請購",
                 "📋 所有品項",
                 "🚨 歷史高點",
-                "✅ 歷史低點",
-                "─ 正常區間"
-            ])
-
-        with extra_col:
-            min_freq = st.number_input(
-                "🔢 最低請購次數篩選",
-                min_value=0,
-                value=0,
-                step=1,
-                help="只顯示歷史請購次數 ≥ 此值的品項（設為 0 則不過濾）"
-            )
-
-        # 1. 套用搜尋
-        if search_kw:
-            latest_df = latest_df[latest_df['item_name'].str.contains(search_kw, na=False)]
-
-        # 2. 套用狀態篩選
-        if filter_option == "⭐ 經常性請購":
-            latest_df = latest_df[latest_df['_is_frequent']].copy()
         elif filter_option != "📋 所有品項" and 'ytd_max' in latest_df.columns:
             show_df = latest_df[[c for c in display_cols if c in latest_df.columns]].rename(columns=col_rename)
         else:
@@ -9651,10 +9648,12 @@ if current_hotel != "採購":
             st.divider()
 
             if hr_sub_nav == "📝 電子績效考核與分析中樞":
+                _ensure_fresh_hr_eval_modules()
                 from hr_eval_dashboard import render_hr_evaluation_dashboard
                 render_hr_evaluation_dashboard(employees_df=df_emp)
 
             elif hr_sub_nav == "📋 員工編制與薪資總覽":
+                _ensure_fresh_hr_eval_modules()
                 from hr_eval_dashboard import render_hr_employee_roster
                 render_hr_employee_roster(df_emp=df_emp, clear_emp_cache_fn=get_all_employees_cached.clear)
 
