@@ -56,7 +56,7 @@ import hr_eval_rpg as _hr_eval_rpg_mod
 if getattr(_hr_eval_rpg_mod, "_RPG_UI_VERSION", "") != "v4.2":
     _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
 
-_PORTAL_V5_TAG = "v5.2"
+_PORTAL_V5_TAG = "v5.3"
 
 from hr_eval_rpg import (
     build_line_share_card_text,
@@ -706,7 +706,7 @@ def render_evaluation_form_card(
 
     is_submitted = cur_tier_data.get("status") == "SUBMITTED"
     read_only = is_submitted or is_period_locked
-    gm_l2_skip_high_ev = bool(allow_gm_rec and rater_tier == "L2")
+    gm_skip_item_ev = bool(allow_gm_rec and rater_tier in ("L1", "L2"))
 
     # 盲評順序卡控
     if rater_tier in ("L1", "L2") and blind_self_first and self_data.get("status") != "SUBMITTED":
@@ -757,8 +757,8 @@ def render_evaluation_form_card(
     else:
         # 精簡單行評分基準（預設不展開長文）
         ev_rule_note = (
-            "館長二層複評：評 8.0 分以上免填逐題說明（僅 6.9 以下須簡述）；主管反饋與整體總結皆為選填。"
-            if gm_l2_skip_high_ev
+            "館長評核模式：全分數區間（含 ≥8.0 與 ≤6.9）皆免填逐題說明；主管反饋與整體總結亦為選填。"
+            if gm_skip_item_ev
             else "單項平均達 8.0 以上或 6.9 以下時，須簡述具體案例或待改善處。"
         )
         st.markdown(
@@ -970,16 +970,11 @@ def render_evaluation_form_card(
                             f"建議先與 {target_emp['l1_manager'] if rater_tier == 'L2' else target_emp['l2_manager']} 確認對焦，再決定是否套用。"
                         )
 
-                    ev_warn_list = (
-                        [x for x in solved["evidence_items"] if x["score"] <= 6.9]
-                        if gm_l2_skip_high_ev
-                        else solved["evidence_items"]
-                    )
+                    ev_warn_list = [] if gm_skip_item_ev else solved["evidence_items"]
                     if ev_warn_list:
                         ev_list_txt = "、".join(f"{x['seq']}.{x['title']}({x['score']:.1f})" for x in ev_warn_list[:6])
                         more_ev = f" 等共 {len(ev_warn_list)} 題" if len(ev_warn_list) > 6 else ""
-                        ev_thr_txt = "≤6.9" if gm_l2_skip_high_ev else "≥8.0 或 ≤6.9"
-                        st.caption(f"事蹟提醒：套用後有 {len(ev_warn_list)} 題達 {ev_thr_txt}（{ev_list_txt}{more_ev}），送出前須補寫簡短說明。")
+                        st.caption(f"事蹟提醒：套用後有 {len(ev_warn_list)} 題達 ≥8.0 或 ≤6.9（{ev_list_txt}{more_ev}），送出前須補寫簡短說明。")
 
                     # 展開 14 題預覽明細
                     prev_rows = []
@@ -989,9 +984,9 @@ def render_evaluation_form_card(
                         l1_v = parse_valid_score(l1_raw.get(k)) if rater_tier == "L2" else None
                         new_v = solved["solved_scores"][k]
                         if new_v >= 8.0:
-                            flag_txt = "優良(免逐題填)" if gm_l2_skip_high_ev else "需事蹟(≥8.0)"
+                            flag_txt = "優良(免填)" if gm_skip_item_ev else "需事蹟(≥8.0)"
                         elif new_v <= 6.9:
-                            flag_txt = "需說明(≤6.9)"
+                            flag_txt = "待改善(免填)" if gm_skip_item_ev else "需說明(≤6.9)"
                         else:
                             flag_txt = "稱職區"
                         row_d = {
@@ -1175,9 +1170,9 @@ def render_evaluation_form_card(
         if clean_v is not None:
             live_scores[k] = clean_v
 
-        # 單項 >=8.0 或 <=6.9 時展開極簡必填說明欄（館長擔任二層 L2 時排除 >=8.0 必填限制，僅保留 <=6.9）
+        # 單項 >=8.0 或 <=6.9 時展開極簡必填說明欄（館長評核全區間免填逐題說明）
         ev_trigger = _needs_evidence_reason(clean_v) if it["section"] != "bonus" else ("HIGH8" if clean_v is not None else "")
-        if gm_l2_skip_high_ev and ev_trigger in ("HIGH9", "HIGH8"):
+        if gm_skip_item_ev:
             ev_trigger = ""
         if ev_trigger or str(st.session_state.get(n_key, "")).strip():
             if ev_trigger in ("HIGH9", "HIGH8"):
@@ -1231,7 +1226,7 @@ def render_evaluation_form_card(
         k = it["key"]
         sc = live_scores.get(k)
         trig = _needs_evidence_reason(sc) if it["section"] != "bonus" else ("HIGH8" if sc is not None else "")
-        if gm_l2_skip_high_ev and trig in ("HIGH9", "HIGH8"):
+        if gm_skip_item_ev:
             trig = ""
         if trig:
             req_ev_items.append(k)
@@ -1469,8 +1464,7 @@ def render_evaluation_form_card(
                 if missing_ev_titles:
                     ev_miss_str = "、".join(missing_ev_titles[:5])
                     ev_more = f" 等共 {len(missing_ev_titles)} 題" if len(missing_ev_titles) > 5 else ""
-                    ev_err_prefix = "評分 ≤6.9 須填寫待改善說明" if gm_l2_skip_high_ev else "評分 ≥8.0 或 ≤6.9 須填寫事蹟說明"
-                    errors.append(f"{ev_err_prefix}，尚缺：{ev_miss_str}{ev_more}")
+                    errors.append(f"評分 ≥8.0 或 ≤6.9 須填寫事蹟說明，尚缺：{ev_miss_str}{ev_more}")
                 if rater_tier in ("L1", "L2") and not allow_gm_rec:
                     if not str(fb_cat_val).strip():
                         errors.append("請選擇反饋類別。")
