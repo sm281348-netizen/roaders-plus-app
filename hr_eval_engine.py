@@ -29,7 +29,7 @@ import streamlit as st
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCAL_CACHE_DIR = os.path.join(APP_DIR, "data", "hr_eval_cache")
-_ENGINE_V5_TAG = "v5.2"
+_ENGINE_V5_TAG = "v5.3"
 
 # Google Sheets 專屬工作表名稱（自動建立，免手動開表）
 WS_META = "eval_period_meta"
@@ -243,6 +243,331 @@ def split_manager_feedback(full_comment: str) -> tuple[str, str]:
     if m_auto:
         return txt[:m_auto.start()].strip(), txt[m_auto.start():].strip()
     return txt, ""
+
+
+def _short_kpi_label(title: str, max_len: int = 14) -> str:
+    """精簡過長指標名稱，讓自動生成的評語句自然順口"""
+    t = str(title or "").strip()
+    if len(t) <= max_len:
+        return t
+    for sep in ("/", "／", "、", "與", "及"):
+        if sep in t:
+            head = t.split(sep, 1)[0].strip()
+            if 3 <= len(head) <= max_len:
+                return head
+    return t[:max_len]
+
+
+def generate_gm_feedback_suggestions(
+    emp: dict,
+    live_scores: dict | None,
+    rater_tier: str = "L2",
+    l1_data: dict | None = None,
+    self_data: dict | None = None,
+    cutoff_date_str: str = "2026-12-31",
+) -> dict:
+    """
+    依單一同仁當下實際考核分數、強弱項指標、年資職級、一層主管分數/評語與自評落差，
+    動態生成：
+      - recommended_category：最貼合實況的官方 4 選 1 反饋類別
+      - diagnostic_summary：1 行精簡實績診斷（強項／留意項／校準狀態）
+      - options：至少 3 則不同管理視角的客製化總結補充（每則含 tag / category / summary）
+    完全基於當下真實考核數據動態組裝，無假資料。
+    """
+    cat_1 = FEEDBACK_CATEGORIES[0]  # 1.尚未做但應該做
+    cat_2 = FEEDBACK_CATEGORIES[1]  # 2.員工已經做但應改變方式做
+    cat_3 = FEEDBACK_CATEGORIES[2]  # 3.員工已經做但應停止
+    cat_4 = FEEDBACK_CATEGORIES[3]  # 4.員工已經做得很好，並且應該繼續做
+
+    items_schema = emp.get("items_schema") or []
+    role = str(emp.get("eval_role") or emp.get("title") or "同仁").strip()
+    dept = str(emp.get("dept_short") or emp.get("dept") or "").strip()
+    l1_d = l1_data or {}
+    self_d = self_data or {}
+
+    live_clean = {k: parse_valid_score(v) for k, v in (live_scores or {}).items() if not str(k).startswith("__")}
+    live_clean = {k: v for k, v in live_clean.items() if v is not None}
+    l1_raw = l1_d.get("raw_scores") or {}
+    l1_clean = {k: parse_valid_score(v) for k, v in l1_raw.items() if not str(k).startswith("__")}
+    l1_clean = {k: v for k, v in l1_clean.items() if v is not None}
+
+    # 若館長尚未填分數但有一層分數，先以一層分數產生參考建議；一旦館長開始填分即即時切換為館長實績
+    src_scores = live_clean if live_clean else l1_clean
+    using_l1_preview = (not live_clean) and bool(l1_clean)
+
+    live_calc = calculate_tier_scores(items_schema, live_clean, allow_bonus=True) if live_clean else {}
+    live_tot = live_calc.get("total_score")
+    l1_tot = l1_d.get("total_score")
+    if l1_tot is None and l1_clean:
+        l1_tot = calculate_tier_scores(items_schema, l1_clean, allow_bonus=True).get("total_score")
+
+    if rater_tier == "L2" and l1_tot is not None and live_tot is not None:
+        official_score = excel_round((float(l1_tot) + float(live_tot)) / 2.0, 1)
+    elif live_tot is not None:
+        official_score = float(live_tot)
+    elif l1_tot is not None:
+        official_score = float(l1_tot)
+    else:
+        official_score = None
+
+    # 計算任務與態度加權均分 (0-10) 並排序強弱項指標
+    task_items, att_items = [], []
+    t_num, t_den, a_num, a_den = 0.0, 0.0, 0.0, 0.0
+    for it in items_schema:
+        if it.get("section") == "bonus":
+            continue
+        k = it["key"]
+        sv = src_scores.get(k)
+        if sv is None:
+            continue
+        w = float(it.get("weight") or 0.05)
+        rec = {
+            "key": k,
+            "title": str(it.get("title") or "").strip(),
+            "short": _short_kpi_label(it.get("title") or ""),
+            "score": float(sv),
+            "section": it.get("section"),
+        }
+        if it.get("section") == "task":
+            task_items.append(rec)
+            t_num += sv * w
+            t_den += w
+        elif it.get("section") == "attitude":
+            att_items.append(rec)
+            a_num += sv * w
+            a_den += w
+
+    all_scored = task_items + att_items
+    task_avg = excel_round(t_num / t_den, 1) if t_den > 0 else None
+    att_avg = excel_round(a_num / a_den, 1) if a_den > 0 else None
+
+    # 強項（優先 >=8.0，其次取最高分不與弱項重疊）
+    sorted_desc = sorted(all_scored, key=lambda x: (-x["score"], 0 if x["section"] == "task" else 1))
+    strong_ge8 = [x for x in sorted_desc if x["score"] >= 8.0]
+    top_items = strong_ge8[:2] if strong_ge8 else [x for x in sorted_desc if x["score"] >= 7.5][:2]
+    if not top_items and sorted_desc:
+        top_items = [sorted_desc[0]]
+    top_keys = {x["key"] for x in top_items}
+
+    # 弱項（優先 <=6.9，其次取明顯低於最高分的 <7.5 項目）
+    sorted_asc = sorted(all_scored, key=lambda x: (x["score"], 0 if x["section"] == "task" else 1))
+    weak_le69 = [x for x in sorted_asc if x["score"] <= 6.9 and x["key"] not in top_keys]
+    red_le60 = [x for x in sorted_asc if x["score"] <= 6.0]
+    watch_items = weak_le69[:2] if weak_le69 else [
+        x for x in sorted_asc if x["score"] <= 7.0 and x["key"] not in top_keys and (not top_items or top_items[0]["score"] - x["score"] >= 0.5)
+    ][:2]
+
+    top_str = "、".join(f"「{x['short']}」" for x in top_items) if top_items else f"{dept}核心業務"
+    weak_str = "、".join(f"「{x['short']}」" for x in watch_items) if watch_items else ""
+
+    # 角色、年資與一二層落差判斷
+    is_leader = any(k in role for k in ("主管", "副組長", "職代", "領班", "領台"))
+    is_assistant = "助理" in role
+    hd = pd.to_datetime(emp.get("hire_date", ""), errors="coerce")
+    cd = pd.to_datetime(cutoff_date_str or "2026-12-31", errors="coerce")
+    tenure_yrs = round(max(0.0, (cd - hd).days / 365.25), 1) if (pd.notna(hd) and pd.notna(cd)) else 1.5
+    is_new = tenure_yrs < 1.0
+    is_senior = tenure_yrs >= 3.0
+
+    l1_l2_gap = (float(l1_tot) - float(live_tot)) if (rater_tier == "L2" and l1_tot is not None and live_tot is not None) else 0.0
+    is_cal_down = l1_l2_gap >= 4.0
+    is_cal_up = l1_l2_gap <= -3.0
+    l1_mgr_name = str(emp.get("l1_manager") or "一層主管").strip()
+
+    # 判定優先推薦的官方 4 選 1 反饋類別
+    score_ref = official_score if official_score is not None else 75.0
+    if (live_tot is not None and live_tot < 70.0) or len(red_le60) >= 2:
+        rec_cat = cat_2 if not red_le60 else cat_1
+    elif len(weak_le69) >= 2 or is_cal_down:
+        rec_cat = cat_2
+    elif len(weak_le69) == 1:
+        rec_cat = cat_1 if (is_new or weak_le69[0]["score"] <= 6.0) else cat_2
+    elif score_ref >= 76.0 and not weak_le69:
+        rec_cat = cat_4
+    elif score_ref >= 73.0 and (att_avg is None or att_avg >= 7.5):
+        rec_cat = cat_4
+    else:
+        rec_cat = cat_2
+
+    # 組合 1 行精簡實績診斷
+    diag_parts = []
+    if using_l1_preview:
+        diag_parts.append("依一層評分預覽")
+    if top_items:
+        diag_parts.append("強項：" + "、".join(f"{x['short']}({x['score']:.1f})" for x in top_items))
+    if watch_items:
+        diag_parts.append("待強化：" + "、".join(f"{x['short']}({x['score']:.1f})" for x in watch_items))
+    if is_cal_down:
+        diag_parts.append(f"一層/館長落差 {l1_l2_gap:.1f} 分（校準下修）")
+    elif is_cal_up:
+        diag_parts.append(f"館長較一層加碼 {abs(l1_l2_gap):.1f} 分")
+    elif official_score is not None:
+        diag_parts.append(f"核定落點 {official_score:.1f} 分")
+    diagnostic_summary = " ｜ ".join(diag_parts) if diag_parts else f"依{dept}{role}職務基準提供建議"
+
+    # =========================================================================
+    # 生成 3 則不同管理視角的客製化總結補充（每則附對應官方反饋類別）
+    # =========================================================================
+    options = []
+
+    # --- 選項 1：肯定優勢＋進階期許版 ---
+    if score_ref >= 80.0 and not weak_le69:
+        s1_cat = cat_4
+        if is_leader:
+            s1_txt = (
+                f"本期於{top_str}表現突出，能穩定帶領{dept}團隊運作並妥善處理現場異常，"
+                f"已具備核心幹部格局；期許下期持續擴大跨組協作影響力並強化部屬培育。"
+            )
+        else:
+            s1_txt = (
+                f"本期在{top_str}維持高水準輸出，作業精準度與現場配合度皆值得肯定，"
+                f"是{dept}團隊可信賴的主力；期許下期進一步主動補位並協助經驗傳承。"
+            )
+    elif score_ref >= 74.0 and not weak_le69:
+        s1_cat = cat_4
+        if is_leader:
+            s1_txt = (
+                f"擔任{role}期間於{top_str}展現穩定掌控力，日常運作與團隊協調皆能按計畫推進；"
+                f"期許下期在主動預防問題與跨部門溝通上更進一步，拉開幹部辨識度。"
+            )
+        elif is_assistant:
+            s1_txt = (
+                f"本期於{top_str}能按時穩健推進並配合館內各項行政與專案需求；"
+                f"期許下期在異常預警與流程簡化上多提出主動提案，提升專案支援價值。"
+            )
+        else:
+            s1_txt = (
+                f"本期於{top_str}維持穩健稱職表現，日常 SOP 執行與交辦配合度佳；"
+                f"期許下期持續保持穩定度，並在跨班交接與主動補位上累積更多亮點。"
+            )
+    else:
+        s1_cat = cat_2 if top_items else cat_1
+        if strong_ge8:
+            s1_txt = (
+                f"本期於{top_str}展現亮眼專業度，惟整體穩定度與各項均衡性尚未達最佳水準；"
+                f"期許下期在保有核心優勢之餘同步補齊短板，讓強項價值更完整發揮。"
+            )
+        else:
+            s1_txt = (
+                f"本期在{top_str}仍展現基本執行力與配合基礎，惟整體穩定度尚未達最佳水準；"
+                f"期許下期先穩固日常核心流程，逐步提升自我要求與現場回應效率。"
+            )
+    options.append({
+        "id": 1,
+        "tag": "肯定亮點＋進階期許",
+        "category": s1_cat,
+        "summary": s1_txt,
+    })
+
+    # --- 選項 2：務實平衡＋具體精進版（直指最低分或待突破指標） ---
+    if weak_le69:
+        s2_cat = cat_1 if (len(red_le60) >= 1 or is_new) else cat_2
+        if len(red_le60) >= 1 and (live_tot is not None and live_tot < 70.0):
+            s2_txt = (
+                f"雖於{top_str}維持基本表現，但本期在{weak_str}落差較明顯，已影響整體職務成效；"
+                f"下期須立即調整作業方式並配合主管逐項追蹤檢核，確保達標。"
+            )
+        else:
+            s2_txt = (
+                f"日常在{top_str}具一定穩定基礎，惟本期於{weak_str}仍有明顯補強空間；"
+                f"建議下期針對該項目優化執行細節並提高主動回報頻率，讓整體表現更均衡。"
+            )
+    elif watch_items:
+        s2_cat = cat_2
+        s2_txt = (
+            f"整體作業符合{role}稱職標準，其中{top_str}表現較佳；"
+            f"若下期能在{weak_str}提升細膩度與前瞻判斷力，將更有條件往高標邁進。"
+        )
+    else:
+        # 全項平均無明顯短板，依任務 vs 態度細微差異給務實建議
+        if task_avg is not None and att_avg is not None and task_avg - att_avg >= 0.4:
+            s2_cat = cat_2
+            s2_txt = (
+                f"專業執行力穩健，於{top_str}皆能確實完成；"
+                f"期許下期在跨部門溝通語氣、團隊互動與彈性補位上多一分主動，讓專業更具帶動力。"
+            )
+        elif task_avg is not None and att_avg is not None and att_avg - task_avg >= 0.4:
+            s2_cat = cat_1
+            s2_txt = (
+                f"工作態度與團隊配合度值得肯定，現場互動融洽；"
+                f"期許下期將正向態度延伸至專業深化與異常獨立排解，拉高業務產出深度。"
+            )
+        else:
+            s2_cat = cat_2
+            s2_txt = (
+                f"本期各指標表現平穩、無重大疏失，具備穩定站穩崗位的能力；"
+                f"期許下期跳脫例行完成思維，挑選 1 至 2 項核心指標主動做出流程優化。"
+            )
+    options.append({
+        "id": 2,
+        "tag": "務實診斷＋關鍵補強",
+        "category": s2_cat,
+        "summary": s2_txt,
+    })
+
+    # --- 選項 3：全館校準／團隊定位視角版 ---
+    if is_cal_down:
+        s3_cat = cat_2
+        focus_gap = weak_str if weak_str else "主動承擔與整體突破度"
+        s3_txt = (
+            f"肯定{l1_mgr_name}對其{top_str}之日常觀察，惟從全館跨部門一致性標準審視，"
+            f"該員於{focus_gap}仍屬正常稱職或待強化區間，本期依全館基準校準評核，期許下期主動突破現狀。"
+        )
+    elif is_cal_up:
+        s3_cat = cat_4
+        s3_txt = (
+            f"除部門日常表現外，從全館營運視角觀察其於{top_str}之實際貢獻與配合彈性具加分價值，"
+            f"予以正向肯定；期許下期持續擴大正面示範效應。"
+        )
+    elif is_new:
+        s3_cat = cat_4 if (score_ref >= 75.0 and not weak_le69) else cat_1
+        s3_txt = (
+            f"到職未滿一年已逐步融入{dept}節奏，於{top_str}展現良好學習吸收度；"
+            f"期許下期加速熟練跨組作業銜接，早日成長為可獨立作業的穩定戰力。"
+        )
+    elif is_leader or is_senior:
+        s3_cat = cat_4 if (score_ref >= 75.0 and not weak_le69) else cat_2
+        if s3_cat == cat_2:
+            gap_focus = weak_str if weak_str else "主動提案與跨組推進深度"
+            s3_txt = (
+                f"身為{dept}資深夥伴，對{top_str}具熟練經驗；惟以站前館對資深同仁之期待衡量，"
+                f"於{gap_focus}仍須更積極突破與以身作則，避免僅停留在既有例行節奏。"
+            )
+        else:
+            s3_txt = (
+                f"身為{dept}重要中堅人力，於{top_str}長期維持穩定品質，對團隊運作具定海神針效果；"
+                f"期許下期多分享實務經驗並協助跨部門銜接，持續提升團隊整體戰力。"
+            )
+    else:
+        s3_cat = cat_3 if (len(red_le60) >= 2) else (cat_4 if (score_ref >= 76.0 and not weak_le69) else cat_1)
+        if s3_cat == cat_3:
+            s3_txt = (
+                f"本期於{weak_str}反覆出現需提醒或影響現場效率之情形，須立即停止被動應付習慣，"
+                f"確實依 SOP 改善並配合主管階段性檢核。"
+            )
+        elif s3_cat == cat_4:
+            s3_txt = (
+                f"在{dept}團隊中配合度穩定、於{top_str}輸出可靠，有助維持現場服務一致性；"
+                f"建議持續保持良好工作節奏，並逐步培養第二專長以擴大支援彈性。"
+            )
+        else:
+            s3_txt = (
+                f"目前能完成基礎例行任務，但在主動發現問題與跨班／跨組補位上仍較被動；"
+                f"期許下期多主動承擔現場協調事務，提升在{dept}團隊中的不可替代性。"
+            )
+
+    options.append({
+        "id": 3,
+        "tag": "全館校準說明" if is_cal_down else ("全館正向肯定" if is_cal_up else "全館視角＋團隊定位"),
+        "category": s3_cat,
+        "summary": s3_txt,
+    })
+
+    return {
+        "recommended_category": rec_cat,
+        "diagnostic_summary": diagnostic_summary,
+        "options": options,
+    }
 
 
 NINE_BOX_MATRIX = {

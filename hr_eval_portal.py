@@ -20,7 +20,7 @@ import streamlit as st
 
 import hr_eval_engine as _hr_eval_engine_mod
 
-if getattr(_hr_eval_engine_mod, "_ENGINE_V5_TAG", "") != "v5.0":
+if getattr(_hr_eval_engine_mod, "_ENGINE_V5_TAG", "") != "v5.3":
     _hr_eval_engine_mod = importlib.reload(_hr_eval_engine_mod)
 
 from hr_eval_engine import (
@@ -40,6 +40,7 @@ from hr_eval_engine import (
     excel_round,
     extract_item_notes,
     extract_sub_scores,
+    generate_gm_feedback_suggestions,
     get_cliff_edge_warning,
     get_interview_questions_for_emp,
     load_eval_logs,
@@ -56,7 +57,7 @@ import hr_eval_rpg as _hr_eval_rpg_mod
 if getattr(_hr_eval_rpg_mod, "_RPG_UI_VERSION", "") != "v4.2":
     _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
 
-_PORTAL_V5_TAG = "v5.3"
+_PORTAL_V5_TAG = "v5.4"
 
 from hr_eval_rpg import (
     build_line_share_card_text,
@@ -1330,6 +1331,45 @@ def render_evaluation_form_card(
                 )
 
             st.markdown("##### 主管反饋（館長選填）" if allow_gm_rec else "##### 主管反饋")
+            fbcat_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_fbcat_radio"
+            fbman_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_fbtxt_manual"
+
+            if allow_gm_rec and not read_only:
+                fb_sug = generate_gm_feedback_suggestions(
+                    emp=target_emp,
+                    live_scores=live_scores,
+                    rater_tier=rater_tier,
+                    l1_data=l1_data,
+                    self_data=self_data,
+                )
+
+                def _apply_gm_fb_suggestion(cat_v: str, sum_v: str, c_key: str = fbcat_key, m_key: str = fbman_key) -> None:
+                    st.session_state[c_key] = cat_v
+                    st.session_state[m_key] = sum_v
+
+                with st.expander("依本員考核實況推薦：反饋類別 ＆ 3 則整體總結補充（點選一鍵帶入）", expanded=True):
+                    st.caption(f"{fb_sug['diagnostic_summary']} ｜ 系統優先建議類別：{fb_sug['recommended_category']}")
+                    for opt in fb_sug["options"]:
+                        o_id = opt["id"]
+                        o_tag = html.escape(opt["tag"])
+                        o_cat = opt["category"]
+                        o_sum = opt["summary"]
+                        st.markdown(
+                            f"<div class='ev-rubric-strip' style='margin-bottom:6px;'>"
+                            f"<strong>選項 {o_id}｜{o_tag}</strong>"
+                            f"<span style='opacity:0.75;font-size:0.86rem;margin-left:8px;'>建議類別：{html.escape(o_cat)}</span>"
+                            f"<div style='margin-top:4px;line-height:1.55;'>{html.escape(o_sum)}</div>"
+                            f"</div>",
+                            unsafe_allow_html=True,
+                        )
+                        st.button(
+                            f"套用選項 {o_id}（自動填入類別＋總結）",
+                            key=f"{key_prefix}_{period}_{eid}_{rater_tier}_apply_fbsug_{o_id}",
+                            on_click=_apply_gm_fb_suggestion,
+                            args=(o_cat, o_sum),
+                            use_container_width=True,
+                        )
+
             saved_cat = (mem_draft.get("fb_cat") if (not read_only and "fb_cat" in mem_draft) else None) or cur_tier_data.get("feedback_category", "")
             cat_idx = FEEDBACK_CATEGORIES.index(saved_cat) if saved_cat in FEEDBACK_CATEGORIES else None
             # 使用 st.radio 取代 selectbox，手機點選零鍵盤彈出
@@ -1338,17 +1378,16 @@ def render_evaluation_form_card(
                 options=FEEDBACK_CATEGORIES,
                 index=cat_idx,
                 disabled=read_only,
-                key=f"{key_prefix}_{period}_{eid}_{rater_tier}_fbcat_radio",
+                key=fbcat_key,
             ) or ""
 
             saved_manual, _ = split_manager_feedback(cur_tier_data.get("feedback_comment", ""))
-            fbman_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_fbtxt_manual"
             if fbman_key not in st.session_state:
                 st.session_state[fbman_key] = mem_draft.get("manual_summary", saved_manual) if not read_only else saved_manual
             manual_summary_val = st.text_area(
                 "整體總結補充（選填，可留白直接送出）" if allow_gm_rec else "整體總結補充（若全數落在 7.0–7.9 則此欄必填）",
-                height=90,
-                placeholder="補充整體表現總結或下期期許（選填）" if allow_gm_rec else "補充整體表現總結或下期期許",
+                height=105 if allow_gm_rec else 90,
+                placeholder="補充整體表現總結或下期期許（選填，或點擊上方 3 則推薦直接帶入後微調）" if allow_gm_rec else "補充整體表現總結或下期期許",
                 disabled=read_only,
                 key=fbman_key,
             )
