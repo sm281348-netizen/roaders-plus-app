@@ -20,7 +20,7 @@ import streamlit as st
 
 import hr_eval_engine as _hr_eval_engine_mod
 
-if getattr(_hr_eval_engine_mod, "_ENGINE_V5_TAG", "") != "v5.3":
+if getattr(_hr_eval_engine_mod, "_ENGINE_V5_TAG", "") != "v5.4":
     _hr_eval_engine_mod = importlib.reload(_hr_eval_engine_mod)
 
 from hr_eval_engine import (
@@ -43,6 +43,7 @@ from hr_eval_engine import (
     generate_gm_feedback_suggestions,
     get_cliff_edge_warning,
     get_interview_questions_for_emp,
+    infer_feedback_category_from_text,
     load_eval_logs,
     load_eval_periods_meta,
     load_eval_roster,
@@ -57,7 +58,7 @@ import hr_eval_rpg as _hr_eval_rpg_mod
 if getattr(_hr_eval_rpg_mod, "_RPG_UI_VERSION", "") != "v4.2":
     _hr_eval_rpg_mod = importlib.reload(_hr_eval_rpg_mod)
 
-_PORTAL_V5_TAG = "v5.4"
+_PORTAL_V5_TAG = "v5.5"
 
 from hr_eval_rpg import (
     build_line_share_card_text,
@@ -1333,8 +1334,13 @@ def render_evaluation_form_card(
             st.markdown("##### 主管反饋（館長選填）" if allow_gm_rec else "##### 主管反饋")
             fbcat_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_fbcat_radio"
             fbman_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_fbtxt_manual"
+            fbunlock_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_fbcat_unlock"
+            fblast_txt_key = f"{key_prefix}_{period}_{eid}_{rater_tier}_fb_last_txt"
 
-            if allow_gm_rec and not read_only:
+            saved_cat = (mem_draft.get("fb_cat") if (not read_only and "fb_cat" in mem_draft) else None) or cur_tier_data.get("feedback_category", "")
+            saved_manual, _ = split_manager_feedback(cur_tier_data.get("feedback_comment", ""))
+
+            if allow_gm_rec:
                 fb_sug = generate_gm_feedback_suggestions(
                     emp=target_emp,
                     live_scores=live_scores,
@@ -1343,55 +1349,109 @@ def render_evaluation_form_card(
                     self_data=self_data,
                 )
 
-                def _apply_gm_fb_suggestion(cat_v: str, sum_v: str, c_key: str = fbcat_key, m_key: str = fbman_key) -> None:
-                    st.session_state[c_key] = cat_v
-                    st.session_state[m_key] = sum_v
+                if not read_only:
+                    def _apply_gm_fb_suggestion(
+                        cat_v: str,
+                        sum_v: str,
+                        c_key: str = fbcat_key,
+                        m_key: str = fbman_key,
+                        u_key: str = fbunlock_key,
+                        l_key: str = fblast_txt_key,
+                    ) -> None:
+                        st.session_state[m_key] = sum_v
+                        st.session_state[c_key] = cat_v
+                        st.session_state[l_key] = sum_v
+                        st.session_state[u_key] = False
 
-                with st.expander("依本員考核實況推薦：反饋類別 ＆ 3 則整體總結補充（點選一鍵帶入）", expanded=True):
-                    st.caption(f"{fb_sug['diagnostic_summary']} ｜ 系統優先建議類別：{fb_sug['recommended_category']}")
-                    for opt in fb_sug["options"]:
-                        o_id = opt["id"]
-                        o_tag = html.escape(opt["tag"])
-                        o_cat = opt["category"]
-                        o_sum = opt["summary"]
-                        st.markdown(
-                            f"<div class='ev-rubric-strip' style='margin-bottom:6px;'>"
-                            f"<strong>選項 {o_id}｜{o_tag}</strong>"
-                            f"<span style='opacity:0.75;font-size:0.86rem;margin-left:8px;'>建議類別：{html.escape(o_cat)}</span>"
-                            f"<div style='margin-top:4px;line-height:1.55;'>{html.escape(o_sum)}</div>"
-                            f"</div>",
-                            unsafe_allow_html=True,
-                        )
-                        st.button(
-                            f"套用選項 {o_id}（自動填入類別＋總結）",
-                            key=f"{key_prefix}_{period}_{eid}_{rater_tier}_apply_fbsug_{o_id}",
-                            on_click=_apply_gm_fb_suggestion,
-                            args=(o_cat, o_sum),
-                            use_container_width=True,
-                        )
+                    with st.expander("依本員考核實況推薦：反饋類別 ＆ 3 則整體總結補充（點選一鍵帶入）", expanded=True):
+                        st.caption(f"{fb_sug['diagnostic_summary']} ｜ 系統優先建議類別：{fb_sug['recommended_category']}")
+                        for opt in fb_sug["options"]:
+                            o_id = opt["id"]
+                            o_tag = html.escape(opt["tag"])
+                            o_cat = opt["category"]
+                            o_sum = opt["summary"]
+                            st.markdown(
+                                f"<div class='ev-rubric-strip' style='margin-bottom:6px;'>"
+                                f"<strong>選項 {o_id}｜{o_tag}</strong>"
+                                f"<span style='opacity:0.75;font-size:0.86rem;margin-left:8px;'>建議類別：{html.escape(o_cat)}</span>"
+                                f"<div style='margin-top:4px;line-height:1.55;'>{html.escape(o_sum)}</div>"
+                                f"</div>",
+                                unsafe_allow_html=True,
+                            )
+                            st.button(
+                                f"套用選項 {o_id}（自動填入總結並鎖定對應類別）",
+                                key=f"{key_prefix}_{period}_{eid}_{rater_tier}_apply_fbsug_{o_id}",
+                                on_click=_apply_gm_fb_suggestion,
+                                args=(o_cat, o_sum),
+                                use_container_width=True,
+                            )
 
-            saved_cat = (mem_draft.get("fb_cat") if (not read_only and "fb_cat" in mem_draft) else None) or cur_tier_data.get("feedback_category", "")
-            cat_idx = FEEDBACK_CATEGORIES.index(saved_cat) if saved_cat in FEEDBACK_CATEGORIES else None
-            # 使用 st.radio 取代 selectbox，手機點選零鍵盤彈出
-            fb_cat_val = st.radio(
-                "反饋類別（選填，可不選直接送出）" if allow_gm_rec else "反饋類別（必選）",
-                options=FEEDBACK_CATEGORIES,
-                index=cat_idx,
-                disabled=read_only,
-                key=fbcat_key,
-            ) or ""
+                if fbman_key not in st.session_state:
+                    st.session_state[fbman_key] = mem_draft.get("manual_summary", saved_manual) if not read_only else saved_manual
+                manual_summary_val = st.text_area(
+                    "整體總結補充（選填，系統將依此內容自動鎖定最適反饋類別）",
+                    height=105,
+                    placeholder="可直接輸入補充說明，或點選上方 3 則推薦一鍵帶入（系統將自動對應最適反饋類別）",
+                    disabled=read_only,
+                    key=fbman_key,
+                )
 
-            saved_manual, _ = split_manager_feedback(cur_tier_data.get("feedback_comment", ""))
-            if fbman_key not in st.session_state:
-                st.session_state[fbman_key] = mem_draft.get("manual_summary", saved_manual) if not read_only else saved_manual
-            manual_summary_val = st.text_area(
-                "整體總結補充（選填，可留白直接送出）" if allow_gm_rec else "整體總結補充（若全數落在 7.0–7.9 則此欄必填）",
-                height=105 if allow_gm_rec else 90,
-                placeholder="補充整體表現總結或下期期許（選填，或點擊上方 3 則推薦直接帶入後微調）" if allow_gm_rec else "補充整體表現總結或下期期許",
-                disabled=read_only,
-                key=fbman_key,
-            )
-            fb_txt_val = combine_manager_feedback(manual_summary_val, auto_notes_compiled)
+                # 依補充說明內容即時判讀最適反饋類別；預設鎖定，開啟手動切換即可自由調整
+                inferred_cat, infer_reason = infer_feedback_category_from_text(
+                    manual_summary_val,
+                    fallback_category=fb_sug["recommended_category"],
+                )
+                unlock_fb_cat = st.toggle(
+                    "手動調整反饋類別（預設依補充說明自動鎖定，開啟即可自行改選）",
+                    value=False,
+                    disabled=read_only,
+                    key=fbunlock_key,
+                )
+
+                if fbcat_key not in st.session_state:
+                    st.session_state[fbcat_key] = saved_cat if saved_cat in FEEDBACK_CATEGORIES else inferred_cat
+                    st.session_state[fblast_txt_key] = manual_summary_val
+                elif not read_only and not unlock_fb_cat:
+                    prev_txt = st.session_state.get(fblast_txt_key)
+                    if (
+                        prev_txt != manual_summary_val
+                        or (not str(manual_summary_val or "").strip() and saved_cat not in FEEDBACK_CATEGORIES)
+                        or st.session_state.get(fbcat_key) not in FEEDBACK_CATEGORIES
+                    ):
+                        st.session_state[fbcat_key] = inferred_cat
+                        st.session_state[fblast_txt_key] = manual_summary_val
+
+                st.caption(
+                    f"反饋類別狀態：{'手動調整中（可自由改選下方 4 項）' if unlock_fb_cat else f'已自動鎖定 → {st.session_state[fbcat_key]}（{infer_reason}）'}"
+                )
+                fb_cat_val = st.radio(
+                    "反饋類別（自動鎖定，開啟上方切換可調整）",
+                    options=FEEDBACK_CATEGORIES,
+                    disabled=(read_only or not unlock_fb_cat),
+                    key=fbcat_key,
+                ) or ""
+                fb_txt_val = combine_manager_feedback(manual_summary_val, auto_notes_compiled)
+            else:
+                cat_idx = FEEDBACK_CATEGORIES.index(saved_cat) if saved_cat in FEEDBACK_CATEGORIES else None
+                # 使用 st.radio 取代 selectbox，手機點選零鍵盤彈出
+                fb_cat_val = st.radio(
+                    "反饋類別（必選）",
+                    options=FEEDBACK_CATEGORIES,
+                    index=cat_idx,
+                    disabled=read_only,
+                    key=fbcat_key,
+                ) or ""
+
+                if fbman_key not in st.session_state:
+                    st.session_state[fbman_key] = mem_draft.get("manual_summary", saved_manual) if not read_only else saved_manual
+                manual_summary_val = st.text_area(
+                    "整體總結補充（若全數落在 7.0–7.9 則此欄必填）",
+                    height=90,
+                    placeholder="補充整體表現總結或下期期許",
+                    disabled=read_only,
+                    key=fbman_key,
+                )
+                fb_txt_val = combine_manager_feedback(manual_summary_val, auto_notes_compiled)
 
         # 即時同步未送出作答至跨重整記憶體草稿（零 API 消耗，防止誤按重新整理白填）
         if not read_only:

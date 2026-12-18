@@ -29,7 +29,7 @@ import streamlit as st
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCAL_CACHE_DIR = os.path.join(APP_DIR, "data", "hr_eval_cache")
-_ENGINE_V5_TAG = "v5.3"
+_ENGINE_V5_TAG = "v5.4"
 
 # Google Sheets 專屬工作表名稱（自動建立，免手動開表）
 WS_META = "eval_period_meta"
@@ -256,6 +256,80 @@ def _short_kpi_label(title: str, max_len: int = 14) -> str:
             if 3 <= len(head) <= max_len:
                 return head
     return t[:max_len]
+
+
+def infer_feedback_category_from_text(
+    summary_text: str | None,
+    fallback_category: str | None = None,
+) -> tuple[str, str]:
+    """
+    根據「整體總結補充」實際文字內容，自動判定最貼合官方 4 選 1 的反饋類別與精簡判讀理由。
+    若補充說明為空白，則回退至依當下分數計算之 fallback_category。
+    """
+    cat_1 = FEEDBACK_CATEGORIES[0]  # 1.尚未做但應該做
+    cat_2 = FEEDBACK_CATEGORIES[1]  # 2.員工已經做但應改變方式做
+    cat_3 = FEEDBACK_CATEGORIES[2]  # 3.員工已經做但應停止
+    cat_4 = FEEDBACK_CATEGORIES[3]  # 4.員工已經做得很好，並且應該繼續做
+
+    fb_default = fallback_category if fallback_category in FEEDBACK_CATEGORIES else cat_4
+    txt = clean_feedback_for_export(summary_text)
+    if not txt:
+        return fb_default, "依當下考核分數與強弱項自動對應"
+
+    # 規則 1：明確「應停止／杜絕／反覆違規」訊號 → 3.員工已經做但應停止
+    stop_kw = (
+        "應停止", "立即停止", "停止被動", "停止", "嚴禁", "杜絕",
+        "不可再", "勿再", "禁止", "反覆出現", "重複出錯", "不當行為",
+    )
+    hit_stop = [k for k in stop_kw if k in txt]
+    if hit_stop:
+        return cat_3, f"補充說明含停損／改除紅線關鍵詞（{hit_stop[0]}）"
+
+    # 規則 2：量化各類語意訊號
+    not_done_kw = (
+        "尚未", "無學習動機", "未做到", "缺乏", "缺少", "應開始", "尚未具備",
+        "待建立", "待培養", "未達標", "主動性不足", "積極性不足", "明顯補強空間",
+        "應主動", "尚未建立", "補齊", "延伸至",
+    )
+    change_kw = (
+        "改變方式", "調整", "改善", "改進", "優化", "校準", "惟", "不穩定",
+        "待強化", "待提升", "待加強", "待優化", "仍有", "尚待", "需正視",
+        "細膩度", "嚴謹度", "突破現狀", "避免僅停留", "落差較明顯", "不夠",
+        "稍嫌", "偏被動", "應更", "但",
+    )
+    great_kw = (
+        "做得很好", "繼續保持", "持續保持", "值得肯定", "表現突出", "穩定可靠",
+        "表現佳", "態度佳", "配合度佳", "主力", "骨幹", "主導者", "定海神針",
+        "正向肯定", "可栽培", "放心交付", "核心幹部", "高水準", "稱職表現",
+        "穩定品質", "可靠", "優秀", "良好學習吸收度", "以身作則",
+    )
+
+    hit_1 = [k for k in not_done_kw if k in txt]
+    hit_2 = [k for k in change_kw if k in txt]
+    hit_4 = [k for k in great_kw if k in txt]
+
+    # 強烈的「尚未做／未做到／缺動機」優先判為 1
+    strong_1 = [k for k in ("尚未", "無學習動機", "未做到", "明顯補強空間", "主動性不足", "積極性不足", "延伸至", "待建立", "待培養") if k in txt]
+    if strong_1 and not any(k in txt for k in ("校準", "改變方式", "調整作業", "不穩定", "細膩度", "嚴謹度")):
+        return cat_1, f"補充說明聚焦待建立或尚欠缺之能力項目（{strong_1[0]}）"
+
+    # 同時含正向肯定＋轉折／改善／校準詞 → 2.員工已經做但應改變方式做
+    if hit_2:
+        # 例外：純正向鼓勵且僅出現輕微「但/調整」以外的強肯定句（例如「繼續保持」）仍需檢視
+        hard_2 = [k for k in ("校準", "改善", "改進", "優化", "調整", "不穩定", "待強化", "待提升", "待加強", "待優化", "仍有", "尚待", "需正視", "細膩度", "嚴謹度", "突破現狀", "避免僅停留", "落差較明顯", "稍嫌", "偏被動", "惟") if k in txt]
+        if hard_2:
+            return cat_2, f"補充說明包含調整方向或校準精進重點（{hard_2[0]}）"
+
+    if hit_1 and not hit_4:
+        return cat_1, f"補充說明聚焦應補強但尚未落實之項目（{hit_1[0]}）"
+
+    if hit_4:
+        return cat_4, f"補充說明以肯定穩定表現與持續發揚為主（{hit_4[0]}）"
+
+    if hit_2:
+        return cat_2, f"補充說明具調整精進方向（{hit_2[0]}）"
+
+    return fb_default, "依當下考核分數與強弱項自動對應"
 
 
 def generate_gm_feedback_suggestions(
