@@ -29,7 +29,7 @@ import streamlit as st
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 LOCAL_CACHE_DIR = os.path.join(APP_DIR, "data", "hr_eval_cache")
-_ENGINE_V5_TAG = "v5.1"
+_ENGINE_V5_TAG = "v5.2"
 
 # Google Sheets 專屬工作表名稱（自動建立，免手動開表）
 WS_META = "eval_period_meta"
@@ -205,20 +205,30 @@ def compile_item_notes_into_summary(items_schema: list, score_map: dict, item_no
     return "\n".join(lines)
 
 
+def clean_feedback_for_export(full_comment: str | None) -> str:
+    """移除舊版『【系統自動彙整－逐題具體事蹟】』標題並整理空白換行，保留完整評語與逐題內容"""
+    txt = str(full_comment or "").replace("\r\n", "\n").strip()
+    if not txt:
+        return ""
+    # 移除舊版分隔標題（含前後多餘空行），在總結與條列間保留乾淨換行
+    txt = txt.replace(FEEDBACK_AUTO_SEP, "\n\n")
+    txt = re.sub(r"(?m)^\s*【系統自動彙整－逐題具體事蹟】\s*\n?", "", txt)
+    txt = re.sub(r"\n{3,}", "\n\n", txt)
+    return txt.strip()
+
+
 def combine_manager_feedback(manual_summary: str, auto_notes_text: str) -> str:
-    """合併主管總結評語與自動彙整之逐題事蹟，寫入資料庫並無損回填人資 Excel"""
+    """合併主管總結評語與逐題具體事蹟（不顯示系統自動彙整標題），寫入資料庫並無損回填人資 Excel"""
     m = str(manual_summary or "").strip()
     a = str(auto_notes_text or "").strip()
     if m and a:
-        return f"{m}{FEEDBACK_AUTO_SEP}{a}"
-    if a:
-        return f"【系統自動彙整－逐題具體事蹟】\n{a}"
-    return m
+        return f"{m}\n\n{a}"
+    return a or m
 
 
 def split_manager_feedback(full_comment: str) -> tuple[str, str]:
-    """還原主管手動總結文字與系統彙整區段，避免草稿重載或修改時重複堆疊"""
-    txt = str(full_comment or "").strip()
+    """還原主管手動總結文字與逐題事蹟區段（相容新舊格式），避免草稿重載或修改時重複堆疊"""
+    txt = str(full_comment or "").replace("\r\n", "\n").strip()
     if not txt:
         return "", ""
     if FEEDBACK_AUTO_SEP in txt:
@@ -227,6 +237,11 @@ def split_manager_feedback(full_comment: str) -> tuple[str, str]:
     prefix = "【系統自動彙整－逐題具體事蹟】\n"
     if txt.startswith(prefix):
         return "", txt[len(prefix):].strip()
+    if txt.startswith("•【"):
+        return "", txt
+    m_auto = re.search(r"\n{1,2}(•【(?:標竿特優|優良超出|待改善|備註|補充)[^\n]*)", txt)
+    if m_auto:
+        return txt[:m_auto.start()].strip(), txt[m_auto.start():].strip()
     return txt, ""
 
 
@@ -1044,22 +1059,23 @@ def _clean_excel_number(val: float | None):
 
 def _estimate_excel_row_height(
     text: str | None,
-    chars_per_line: int = 54,
+    chars_per_line: int = 42,
     min_height: float = 46.05,
-    line_pt: float = 16.5,
+    line_pt: float = 19.5,
 ) -> float:
-    """依中英文字數與換行數估算 Excel 儲存格列高，避免長評語在開啟或列印時遭裁切"""
-    txt = str(text or "").strip()
+    """依微軟正黑體 10pt 視覺寬度與換行數估算 Excel 儲存格列高（上限 409pt 符合 Excel 規格），避免長評語遭裁切"""
+    txt = str(text or "").replace("\r\n", "\n").strip()
     if not txt:
         return min_height
     total_lines = 0
     for para in txt.splitlines():
-        if not para:
+        if not para.strip():
             total_lines += 1
             continue
-        visual_len = sum(1.0 if ord(ch) > 127 else 0.55 for ch in para)
+        visual_len = sum(1.0 if ord(ch) > 127 else 0.58 for ch in para)
         total_lines += max(1, int(math.ceil(visual_len / max(10, chars_per_line))))
-    return max(min_height, round(total_lines * line_pt + 12.0, 1))
+    est = round(total_lines * line_pt + 18.0, 1)
+    return min(409.0, max(min_height, est))
 
 
 def export_filled_hr_workbook(
@@ -1154,15 +1170,15 @@ def export_filled_hr_workbook(
         if latest_date:
             ws["E8"].value = latest_date
 
-        # 第一層與第二層主管反饋（預設僅寫入已正式送出紀錄）
+        # 第一層與第二層主管反饋（預設僅寫入已正式送出紀錄，並移除系統自動彙整標題）
         l1_data = st_rec.get("L1") or {}
         l2_data = st_rec.get("L2") or {}
         l1_ok = (not submitted_only) or (l1_data.get("status") == "SUBMITTED")
         l2_ok = (not submitted_only) or (l2_data.get("status") == "SUBMITTED")
         l1_cat = (l1_data.get("feedback_category") or None) if l1_ok else None
-        l1_txt = (l1_data.get("feedback_comment") or None) if l1_ok else None
+        l1_txt = (clean_feedback_for_export(l1_data.get("feedback_comment")) or None) if l1_ok else None
         l2_cat = (l2_data.get("feedback_category") or None) if l2_ok else None
-        l2_txt = (l2_data.get("feedback_comment") or None) if l2_ok else None
+        l2_txt = (clean_feedback_for_export(l2_data.get("feedback_comment")) or None) if l2_ok else None
         ws["B31"].value = l1_cat
         ws["D31"].value = l1_txt
         ws["B32"].value = l2_cat
@@ -1176,19 +1192,22 @@ def export_filled_hr_workbook(
         ws["D35"].value = gm_cat
         ws["H35"].value = gm_rsn
 
-        # 自動撐開評語與建議列高（避免長文在 Excel 檢視或 PDF 列印時截斷）
-        for cell_c, row_n, cpl in (("D31", 31, 54), ("D32", 32, 54), ("H35", 35, 38)):
+        # 自動撐開評語與建議列高（依微軟正黑體 10pt 寬度計算，多行改為靠上對齊避免上下裁切）
+        for cell_c, row_n, cpl in (("D31", 31, 42), ("D32", 32, 42), ("H35", 35, 30)):
             txt_v = ws[cell_c].value
             if txt_v:
+                base_h = ws.row_dimensions[row_n].height or 46.05
+                new_h = max(base_h, _estimate_excel_row_height(txt_v, chars_per_line=cpl, min_height=base_h))
+                ws.row_dimensions[row_n].height = new_h
                 cur_align = ws[cell_c].alignment
-                if cur_align is not None and not cur_align.wrap_text:
+                if cur_align is not None:
                     new_align = copy(cur_align)
                     new_align.wrap_text = True
+                    if new_h > 60.0:
+                        new_align.vertical = "top"
                     ws[cell_c].alignment = new_align
-                base_h = ws.row_dimensions[row_n].height or 46.05
-                ws.row_dimensions[row_n].height = max(base_h, _estimate_excel_row_height(txt_v, chars_per_line=cpl, min_height=base_h))
 
-        # 選填：於第 39 列簽名格寫入電子簽核標記（並同步第 38 列主管簽名標題，不影響『匯出』分頁任何公式）
+        # 選填：於第 39 列簽名格寫入姓名與完評日（並同步第 38 列主管簽名標題，不影響『匯出』分頁任何公式）
         if emp.get("l1_manager"):
             ws["D38"].value = f"第一層主管簽名（{emp['l1_manager']}）"
         if emp.get("l2_manager"):
@@ -1197,13 +1216,13 @@ def export_filled_hr_workbook(
             self_d = st_rec.get("SELF") or {}
             if self_d.get("status") == "SUBMITTED":
                 d_str = str(self_d.get("submitted_at") or "")[:10]
-                ws["A39"].value = f"{emp['name']}（電子簽核 {d_str}）".strip()
+                ws["A39"].value = f"{emp['name']}({d_str})" if d_str else emp["name"]
             if l1_data.get("status") == "SUBMITTED":
                 d_str = str(l1_data.get("submitted_at") or "")[:10]
-                ws["D39"].value = f"{emp['l1_manager']}（電子簽核 {d_str}）".strip()
+                ws["D39"].value = f"{emp['l1_manager']}({d_str})" if d_str else emp["l1_manager"]
             if l2_data.get("status") == "SUBMITTED":
                 d_str = str(l2_data.get("submitted_at") or "")[:10]
-                ws["H39"].value = f"{emp['l2_manager']}（電子簽核 {d_str}）".strip()
+                ws["H39"].value = f"{emp['l2_manager']}({d_str})" if d_str else emp["l2_manager"]
 
     # 強制要求 Excel 開啟時自動重算全部公式
     try:
@@ -1241,9 +1260,9 @@ def _export_fallback_summary_workbook(roster: list, compiled_map: dict) -> bytes
             "主管評分平均": fin["mgr_avg"],
             "等第": fin["grade"],
             "第一層反饋類別": (c.get("L1") or {}).get("feedback_category", ""),
-            "第一層具體事項": (c.get("L1") or {}).get("feedback_comment", ""),
+            "第一層具體事項": clean_feedback_for_export((c.get("L1") or {}).get("feedback_comment", "")),
             "第二層反饋類別": (c.get("L2") or {}).get("feedback_category", ""),
-            "第二層具體事項": (c.get("L2") or {}).get("feedback_comment", ""),
+            "第二層具體事項": clean_feedback_for_export((c.get("L2") or {}).get("feedback_comment", "")),
             "館長建議類別": (c.get("GM_REC") or {}).get("gm_rec_category", ""),
             "館長建議說明": (c.get("GM_REC") or {}).get("gm_rec_reason", ""),
         })
@@ -1626,9 +1645,9 @@ def build_period_analytics_df(roster: list[dict], compiled_map: dict) -> pd.Data
             "interview_q2": iv_ans["q2"],
             "gm_private_note": gm_note_txt,
             "l1_feedback_cat": l1_d.get("feedback_category", ""),
-            "l1_feedback_text": l1_d.get("feedback_comment", ""),
+            "l1_feedback_text": clean_feedback_for_export(l1_d.get("feedback_comment", "")),
             "l2_feedback_cat": l2_d.get("feedback_category", ""),
-            "l2_feedback_text": l2_d.get("feedback_comment", ""),
+            "l2_feedback_text": clean_feedback_for_export(l2_d.get("feedback_comment", "")),
             "gm_rec_cat": gm_d.get("gm_rec_category", ""),
             "gm_rec_reason": gm_d.get("gm_rec_reason", ""),
         })

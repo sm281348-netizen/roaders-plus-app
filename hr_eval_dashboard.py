@@ -1184,7 +1184,7 @@ def render_hr_evaluation_dashboard(employees_df: pd.DataFrame | None = None):
         with ex_c1:
             st.markdown("##### 📥 一鍵無損匯出總部人資原版 Excel（`.xlsx`）")
             st.caption("自動將目前雲端收集之自評、第一層、第二層分數、主管反饋與館長建議權寫回原版 `.xlsx` 黃底儲存格，100% 保留全部公式與『匯出』66 欄分頁。")
-            inc_sig = st.checkbox("於第 39 列簽名格自動帶入電子簽核姓名與日期標記", value=True, key="hrd_exp_sig")
+            inc_sig = st.checkbox("於第 39 列簽名格自動帶入姓名與完評日（如：余冠傑(2026-12-18)）", value=True, key="hrd_exp_sig")
             orig_bytes = get_original_xlsx_for_period(sel_period)
             filled_xlsx_bytes = export_filled_hr_workbook(
                 original_xlsx_bytes=orig_bytes,
