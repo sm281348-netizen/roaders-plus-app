@@ -9078,9 +9078,33 @@ if selected_page == "🛒 菜價分析":
         if filter_option == "⭐ 經常性請購":
             latest_df = latest_df[latest_df['_is_frequent']].copy()
         elif filter_option != "📋 所有品項" and 'ytd_max' in latest_df.columns:
-            show_df = latest_df[[c for c in display_cols if c in latest_df.columns]].rename(columns=col_rename)
-        else:
-            show_df = latest_df[[c for c in display_cols if c in latest_df.columns]].rename(columns=col_rename)
+            is_high = (latest_df['price'] >= latest_df['ytd_max']) & (latest_df['ytd_max'] > latest_df['ytd_min'])
+            is_low = (latest_df['price'] <= latest_df['ytd_min']) & (latest_df['ytd_max'] > latest_df['ytd_min'])
+            if filter_option == "🚨 歷史高點":
+                latest_df = latest_df[is_high]
+            elif filter_option == "✅ 歷史低點":
+                latest_df = latest_df[is_low]
+            elif filter_option == "─ 正常區間":
+                latest_df = latest_df[~(is_high | is_low)]
+
+        # 3. 套用最低請購次數篩選
+        if min_freq > 0:
+            latest_df = latest_df[latest_df['請購次數'] >= min_freq]
+
+        # 4. 套用排序
+        if sort_option == "📦 請購頻率：由高至低":
+            latest_df = latest_df.sort_values('請購次數', ascending=False)
+        elif sort_option == "💰 本期單價：由高至低":
+            latest_df = latest_df.sort_values('price', ascending=False)
+        elif sort_option == "💰 本期單價：由低至高":
+            latest_df = latest_df.sort_values('price', ascending=True)
+        elif "漲幅：由高至低" in sort_option and 'change_pct' in latest_df.columns:
+            latest_df = latest_df.sort_values('change_pct', ascending=False)
+        elif "跌幅：由低至高" in sort_option and 'change_pct' in latest_df.columns:
+            latest_df = latest_df.sort_values('change_pct', ascending=True)
+
+        # 5. 產出顯示用 DataFrame（確保所有篩選分支皆正確定義 show_df）
+        show_df = latest_df[[c for c in display_cols if c in latest_df.columns]].rename(columns=col_rename)
 
         # 顯示結果計數
         total_items_showing = len(show_df)
