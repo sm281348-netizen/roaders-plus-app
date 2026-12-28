@@ -1,5 +1,5 @@
 {
-  "last_attempt_at": "2026-12-28 05:09:11",
+  "last_attempt_at": "2026-12-29 05:25:39",
   "status": "skipped_no_cdp",
   "mode": "default_chrome_unavailable: WebSocketTimeoutException",
   "detail": "SiteMinder CDP 未連線 (default_chrome_unavailable: WebSocketTimeoutException)，保留現有快照不中斷排程。",
