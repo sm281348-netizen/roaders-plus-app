@@ -1,22 +1,22 @@
 {
-  "as_of": "2027-01-01 10:31",
-  "base_date": "2027-01-01",
+  "as_of": "2027-01-02 05:31",
+  "base_date": "2027-01-02",
   "source": "JinXu HT2000 + HT2000_Log.HTACL Read-Only SQL (Zero Upgrade Bias)",
   "summary": {
     "upg_window_label": "近30天已入住＋未來30天在手 (共60天)",
-    "total_upgraded_rn": 476,
-    "zero_cost_queen_upg_rn": 316,
-    "er_absorbed_rn": 253,
+    "total_upgraded_rn": 462,
+    "zero_cost_queen_upg_rn": 309,
+    "er_absorbed_rn": 246,
     "er_share_pct": 53.2,
-    "cross_bed_upg_rn": 57
+    "cross_bed_upg_rn": 52
   },
   "upgrade_matrix_60d": [
     {
       "orig_rt": "SP",
       "cur_rt": "ER",
-      "room_nights": 127,
-      "orders": 41,
-      "avg_rate": 4676,
+      "room_nights": 121,
+      "orders": 39,
+      "avg_rate": 4729,
       "category": "🟢 同床型零增本升等(大床→大床)"
     },
     {
@@ -28,20 +28,20 @@
       "category": "🟢 同床型零增本升等(大床→大床)"
     },
     {
-      "orig_rt": "PD",
-      "cur_rt": "DT",
-      "room_nights": 25,
-      "orders": 10,
-      "avg_rate": 6210,
-      "category": "🟡 跨床型大容量升等(增清潔/排擠)"
-    },
-    {
       "orig_rt": "SP",
       "cur_rt": "PD",
-      "room_nights": 24,
-      "orders": 12,
-      "avg_rate": 5674,
+      "room_nights": 23,
+      "orders": 11,
+      "avg_rate": 5735,
       "category": "🟢 同床型零增本升等(大床→大床)"
+    },
+    {
+      "orig_rt": "PD",
+      "cur_rt": "DT",
+      "room_nights": 21,
+      "orders": 8,
+      "avg_rate": 6566,
+      "category": "🟡 跨床型大容量升等(增清潔/排擠)"
     },
     {
       "orig_rt": "PD",
@@ -110,9 +110,9 @@
     {
       "orig_rt": "DT",
       "cur_rt": "DTP",
-      "room_nights": 7,
+      "room_nights": 6,
       "orders": 3,
-      "avg_rate": 13243,
+      "avg_rate": 14772,
       "category": "🔵 雙床/特殊調度或平移"
     },
     {
@@ -188,11 +188,11 @@
       "category": "🔵 雙床/特殊調度或平移"
     },
     {
-      "orig_rt": "F",
-      "cur_rt": "ER",
+      "orig_rt": "DTP",
+      "cur_rt": "DT",
       "room_nights": 3,
       "orders": 1,
-      "avg_rate": 4622,
+      "avg_rate": 12354,
       "category": "🔵 雙床/特殊調度或平移"
     },
     {
@@ -204,11 +204,11 @@
       "category": "🔵 雙床/特殊調度或平移"
     },
     {
-      "orig_rt": "DTP",
-      "cur_rt": "DT",
+      "orig_rt": "E",
+      "cur_rt": "PD",
       "room_nights": 3,
       "orders": 1,
-      "avg_rate": 12354,
+      "avg_rate": 12347,
       "category": "🔵 雙床/特殊調度或平移"
     },
     {
@@ -218,14 +218,6 @@
       "orders": 1,
       "avg_rate": 6947,
       "category": "🟢 同床型零增本升等(大床→大床)"
-    },
-    {
-      "orig_rt": "E",
-      "cur_rt": "PD",
-      "room_nights": 3,
-      "orders": 1,
-      "avg_rate": 12347,
-      "category": "🔵 雙床/特殊調度或平移"
     },
     {
       "orig_rt": "DR",
@@ -252,11 +244,11 @@
       "category": "🟡 跨床型大容量升等(增清潔/排擠)"
     },
     {
-      "orig_rt": "PT",
-      "cur_rt": "PD",
+      "orig_rt": "F",
+      "cur_rt": "ER",
       "room_nights": 2,
-      "orders": 2,
-      "avg_rate": 7633,
+      "orders": 1,
+      "avg_rate": 4984,
       "category": "🔵 雙床/特殊調度或平移"
     },
     {
@@ -284,157 +276,165 @@
       "category": "🔵 雙床/特殊調度或平移"
     },
     {
-      "orig_rt": "S",
-      "cur_rt": "F",
+      "orig_rt": "PT",
+      "cur_rt": "PD",
       "room_nights": 2,
-      "orders": 1,
-      "avg_rate": 26880,
-      "category": "🟡 跨床型大容量升等(增清潔/排擠)"
+      "orders": 2,
+      "avg_rate": 7633,
+      "category": "🔵 雙床/特殊調度或平移"
+    },
+    {
+      "orig_rt": "ER",
+      "cur_rt": "E",
+      "room_nights": 2,
+      "orders": 2,
+      "avg_rate": 8780,
+      "category": "🔵 雙床/特殊調度或平移"
     }
   ],
   "rt_velocity_30d": [
     {
       "rt": "DF",
       "tot_inv": 8,
-      "orig_demand_rn": 175,
-      "cur_assigned_rn": 180,
+      "orig_demand_rn": 174,
+      "cur_assigned_rn": 179,
       "net_upgrade_shift": 5,
-      "orig_pickup_7d": -5,
-      "orig_pickup_14d": 16,
-      "orig_adr_all": 7911,
-      "orig_adr_7d": 12107,
-      "orig_adr_prior": 7787,
-      "adr_delta_7d": 4320
+      "orig_pickup_7d": 0,
+      "orig_pickup_14d": 18,
+      "orig_adr_all": 7434,
+      "orig_adr_7d": 9243,
+      "orig_adr_prior": 7300,
+      "adr_delta_7d": 1943
     },
     {
       "rt": "F",
       "tot_inv": 8,
-      "orig_demand_rn": 158,
-      "cur_assigned_rn": 154,
+      "orig_demand_rn": 148,
+      "cur_assigned_rn": 144,
       "net_upgrade_shift": -4,
-      "orig_pickup_7d": 26,
-      "orig_pickup_14d": 13,
-      "orig_adr_all": 7594,
-      "orig_adr_7d": 8468,
-      "orig_adr_prior": 7308,
-      "adr_delta_7d": 1160
+      "orig_pickup_7d": 21,
+      "orig_pickup_14d": 6,
+      "orig_adr_all": 7132,
+      "orig_adr_7d": 8056,
+      "orig_adr_prior": 6926,
+      "adr_delta_7d": 1130
     },
     {
       "rt": "DTP",
       "tot_inv": 4,
-      "orig_demand_rn": 96,
-      "cur_assigned_rn": 96,
+      "orig_demand_rn": 95,
+      "cur_assigned_rn": 95,
       "net_upgrade_shift": 0,
       "orig_pickup_7d": -3,
       "orig_pickup_14d": -2,
-      "orig_adr_all": 6658,
+      "orig_adr_all": 6285,
       "orig_adr_7d": 5976,
-      "orig_adr_prior": 6687,
-      "adr_delta_7d": -711
+      "orig_adr_prior": 6298,
+      "adr_delta_7d": -322
     },
     {
       "rt": "LDT",
       "tot_inv": 4,
-      "orig_demand_rn": 59,
-      "cur_assigned_rn": 58,
-      "net_upgrade_shift": -1,
-      "orig_pickup_7d": 3,
-      "orig_pickup_14d": 17,
-      "orig_adr_all": 5725,
-      "orig_adr_7d": 5199,
-      "orig_adr_prior": 5754,
-      "adr_delta_7d": -555
+      "orig_demand_rn": 52,
+      "cur_assigned_rn": 52,
+      "net_upgrade_shift": 0,
+      "orig_pickup_7d": -4,
+      "orig_pickup_14d": 12,
+      "orig_adr_all": 5204,
+      "orig_adr_7d": 5552,
+      "orig_adr_prior": 5159,
+      "adr_delta_7d": 393
     },
     {
       "rt": "DT",
       "tot_inv": 19,
-      "orig_demand_rn": 338,
-      "cur_assigned_rn": 335,
-      "net_upgrade_shift": -3,
-      "orig_pickup_7d": 12,
-      "orig_pickup_14d": 25,
-      "orig_adr_all": 4370,
-      "orig_adr_7d": 6133,
-      "orig_adr_prior": 4173,
-      "adr_delta_7d": 1960
+      "orig_demand_rn": 324,
+      "cur_assigned_rn": 320,
+      "net_upgrade_shift": -4,
+      "orig_pickup_7d": 11,
+      "orig_pickup_14d": 21,
+      "orig_adr_all": 4108,
+      "orig_adr_7d": 5100,
+      "orig_adr_prior": 3972,
+      "adr_delta_7d": 1128
     },
     {
       "rt": "E",
       "tot_inv": 8,
-      "orig_demand_rn": 150,
-      "cur_assigned_rn": 152,
+      "orig_demand_rn": 151,
+      "cur_assigned_rn": 153,
       "net_upgrade_shift": 2,
-      "orig_pickup_7d": 14,
-      "orig_pickup_14d": 18,
-      "orig_adr_all": 4306,
-      "orig_adr_7d": 4893,
-      "orig_adr_prior": 4215,
-      "adr_delta_7d": 678
+      "orig_pickup_7d": 19,
+      "orig_pickup_14d": 23,
+      "orig_adr_all": 3968,
+      "orig_adr_7d": 4286,
+      "orig_adr_prior": 3911,
+      "adr_delta_7d": 375
     },
     {
       "rt": "ER",
       "tot_inv": 8,
-      "orig_demand_rn": 19,
-      "cur_assigned_rn": 95,
-      "net_upgrade_shift": 76,
+      "orig_demand_rn": 15,
+      "cur_assigned_rn": 88,
+      "net_upgrade_shift": 73,
       "orig_pickup_7d": 0,
       "orig_pickup_14d": 0,
-      "orig_adr_all": 5777,
+      "orig_adr_all": 4614,
       "orig_adr_7d": 0,
-      "orig_adr_prior": 5777,
+      "orig_adr_prior": 4614,
       "adr_delta_7d": 0
     },
     {
       "rt": "PD",
       "tot_inv": 22,
-      "orig_demand_rn": 514,
-      "cur_assigned_rn": 449,
+      "orig_demand_rn": 502,
+      "cur_assigned_rn": 437,
       "net_upgrade_shift": -65,
-      "orig_pickup_7d": 55,
-      "orig_pickup_14d": 78,
-      "orig_adr_all": 3856,
-      "orig_adr_7d": 4124,
-      "orig_adr_prior": 3819,
-      "adr_delta_7d": 305
+      "orig_pickup_7d": 60,
+      "orig_pickup_14d": 83,
+      "orig_adr_all": 3648,
+      "orig_adr_7d": 3998,
+      "orig_adr_prior": 3598,
+      "adr_delta_7d": 400
     },
     {
       "rt": "PT",
       "tot_inv": 12,
-      "orig_demand_rn": 245,
-      "cur_assigned_rn": 259,
+      "orig_demand_rn": 239,
+      "cur_assigned_rn": 253,
       "net_upgrade_shift": 14,
-      "orig_pickup_7d": 8,
-      "orig_pickup_14d": 24,
-      "orig_adr_all": 4060,
-      "orig_adr_7d": 4404,
-      "orig_adr_prior": 4036,
-      "adr_delta_7d": 368
+      "orig_pickup_7d": 10,
+      "orig_pickup_14d": 29,
+      "orig_adr_all": 3839,
+      "orig_adr_7d": 4087,
+      "orig_adr_prior": 3816,
+      "adr_delta_7d": 271
     },
     {
       "rt": "SP",
       "tot_inv": 20,
-      "orig_demand_rn": 540,
-      "cur_assigned_rn": 518,
-      "net_upgrade_shift": -22,
-      "orig_pickup_7d": 38,
-      "orig_pickup_14d": 93,
-      "orig_adr_all": 3557,
-      "orig_adr_7d": 3580,
-      "orig_adr_prior": 3553,
-      "adr_delta_7d": 27
+      "orig_demand_rn": 538,
+      "cur_assigned_rn": 517,
+      "net_upgrade_shift": -21,
+      "orig_pickup_7d": 56,
+      "orig_pickup_14d": 104,
+      "orig_adr_all": 3381,
+      "orig_adr_7d": 3524,
+      "orig_adr_prior": 3354,
+      "adr_delta_7d": 170
     },
     {
       "rt": "S",
       "tot_inv": 10,
-      "orig_demand_rn": 129,
-      "cur_assigned_rn": 127,
-      "net_upgrade_shift": -2,
-      "orig_pickup_7d": 47,
-      "orig_pickup_14d": 67,
-      "orig_adr_all": 4029,
-      "orig_adr_7d": 3599,
-      "orig_adr_prior": 4524,
-      "adr_delta_7d": -925
+      "orig_demand_rn": 119,
+      "cur_assigned_rn": 119,
+      "net_upgrade_shift": 0,
+      "orig_pickup_7d": 43,
+      "orig_pickup_14d": 69,
+      "orig_adr_all": 3450,
+      "orig_adr_7d": 3364,
+      "orig_adr_prior": 3543,
+      "adr_delta_7d": -179
     },
     {
       "rt": "SD",
@@ -452,40 +452,17 @@
   ],
   "daily_yield_diagnostics": [
     {
-      "date": "2027-01-01",
-      "dow": "五",
-      "lead_days": 0,
-      "occ_pct": 97.6,
-      "rem_rn": 3,
-      "entry_rem": 0,
-      "entry_pk7": 4,
-      "er_rem": 0,
-      "q_upg_rem": 0,
-      "q_upg_cont_rem": 0,
-      "q_upg_pk7": 2,
-      "pt_rem": 0,
-      "pt_pk7": 0,
-      "dt_rem": 0,
-      "dt_cont_rem": 0,
-      "dt_pk7": 2,
-      "fam_rem": 0,
-      "fam_pk7": 3,
-      "strategy_code": "hold_and_push",
-      "strategy_label": "📈 買氣強勁・穩價鎖利",
-      "evidence_note": "住房率已達 97.6% 且近期原始買氣強，無須額外降價促銷。"
-    },
-    {
       "date": "2027-01-02",
       "dow": "六",
-      "lead_days": 1,
-      "occ_pct": 86.5,
-      "rem_rn": 17,
+      "lead_days": 0,
+      "occ_pct": 87.3,
+      "rem_rn": 16,
       "entry_rem": 7,
-      "entry_pk7": 1,
+      "entry_pk7": 0,
       "er_rem": 0,
-      "q_upg_rem": 2,
-      "q_upg_cont_rem": 2,
-      "q_upg_pk7": 2,
+      "q_upg_rem": 1,
+      "q_upg_cont_rem": 1,
+      "q_upg_pk7": 3,
       "pt_rem": 1,
       "pt_pk7": -1,
       "dt_rem": 2,
@@ -495,62 +472,62 @@
       "fam_pk7": 2,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 7 間(7日+1)｜大床升等池剩 2 間｜DT剩 2 間｜家庭剩 2 間"
+      "evidence_note": "主力大床剩 7 間(7日+0)｜大床升等池剩 1 間｜DT剩 2 間｜家庭剩 2 間"
     },
     {
       "date": "2027-01-03",
       "dow": "日",
-      "lead_days": 2,
-      "occ_pct": 74.6,
-      "rem_rn": 32,
+      "lead_days": 1,
+      "occ_pct": 75.4,
+      "rem_rn": 31,
       "entry_rem": 17,
-      "entry_pk7": -1,
+      "entry_pk7": 0,
       "er_rem": 1,
-      "q_upg_rem": 5,
-      "q_upg_cont_rem": 4,
-      "q_upg_pk7": 0,
+      "q_upg_rem": 4,
+      "q_upg_cont_rem": 3,
+      "q_upg_pk7": 1,
       "pt_rem": 1,
       "pt_pk7": -1,
       "dt_rem": 2,
       "dt_cont_rem": 2,
       "dt_pk7": 3,
       "fam_rem": 4,
-      "fam_pk7": 0,
+      "fam_pk7": 1,
       "strategy_code": "lastmin_high_clear",
       "strategy_label": "⚡ 臨期高階清倉窗口",
-      "evidence_note": "距入住僅 2 天、全館尚餘 32 間，其中高階/大容量剩 11 間（ER+E+LDT:5、DT:2、家庭:4），單靠低階升等已來不及去化，宜確認高階臨期直售水位。"
+      "evidence_note": "距入住僅 1 天、全館尚餘 31 間，其中高階/大容量剩 10 間（ER+E+LDT:4、DT:2、家庭:4），單靠低階升等已來不及去化，宜確認高階臨期直售水位。"
     },
     {
       "date": "2027-01-04",
       "dow": "一",
-      "lead_days": 3,
-      "occ_pct": 81.7,
-      "rem_rn": 23,
-      "entry_rem": 5,
-      "entry_pk7": 4,
+      "lead_days": 2,
+      "occ_pct": 84.1,
+      "rem_rn": 20,
+      "entry_rem": 3,
+      "entry_pk7": 7,
       "er_rem": 1,
-      "q_upg_rem": 4,
+      "q_upg_rem": 3,
       "q_upg_cont_rem": 3,
-      "q_upg_pk7": 0,
+      "q_upg_pk7": 1,
       "pt_rem": 0,
       "pt_pk7": 0,
       "dt_rem": 2,
       "dt_cont_rem": 1,
       "dt_pk7": 3,
       "fam_rem": 9,
-      "fam_pk7": 0,
-      "strategy_code": "balanced",
-      "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 5 間(7日+4)｜大床升等池剩 4 間｜DT剩 2 間｜家庭剩 9 間"
+      "fam_pk7": 1,
+      "strategy_code": "lastmin_high_clear",
+      "strategy_label": "⚡ 臨期高階清倉窗口",
+      "evidence_note": "距入住僅 2 天、全館尚餘 20 間，其中高階/大容量剩 14 間（ER+E+LDT:3、DT:2、家庭:9），單靠低階升等已來不及去化，宜確認高階臨期直售水位。"
     },
     {
       "date": "2027-01-05",
       "dow": "二",
-      "lead_days": 4,
-      "occ_pct": 81.7,
-      "rem_rn": 23,
-      "entry_rem": 14,
-      "entry_pk7": 3,
+      "lead_days": 3,
+      "occ_pct": 83.3,
+      "rem_rn": 21,
+      "entry_rem": 12,
+      "entry_pk7": 6,
       "er_rem": 1,
       "q_upg_rem": 3,
       "q_upg_cont_rem": 3,
@@ -561,19 +538,19 @@
       "dt_cont_rem": 1,
       "dt_pk7": 3,
       "fam_rem": 2,
-      "fam_pk7": 0,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 14 間(7日+3)｜大床升等池剩 3 間｜DT剩 1 間｜家庭剩 2 間"
+      "evidence_note": "主力大床剩 12 間(7日+6)｜大床升等池剩 3 間｜DT剩 1 間｜家庭剩 2 間"
     },
     {
       "date": "2027-01-06",
       "dow": "三",
-      "lead_days": 5,
-      "occ_pct": 87.3,
-      "rem_rn": 16,
-      "entry_rem": 8,
-      "entry_pk7": 1,
+      "lead_days": 4,
+      "occ_pct": 88.1,
+      "rem_rn": 15,
+      "entry_rem": 7,
+      "entry_pk7": 3,
       "er_rem": 1,
       "q_upg_rem": 3,
       "q_upg_cont_rem": 2,
@@ -584,19 +561,19 @@
       "dt_cont_rem": 1,
       "dt_pk7": 2,
       "fam_rem": 1,
-      "fam_pk7": 0,
-      "strategy_code": "balanced",
-      "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 8 間(7日+1)｜大床升等池剩 3 間｜DT剩 1 間｜家庭剩 1 間"
+      "fam_pk7": 1,
+      "strategy_code": "hold_and_push",
+      "strategy_label": "📈 買氣強勁・穩價鎖利",
+      "evidence_note": "住房率已達 88.1% 且近期原始買氣強，無須額外降價促銷。"
     },
     {
       "date": "2027-01-07",
       "dow": "四",
-      "lead_days": 6,
-      "occ_pct": 80.2,
-      "rem_rn": 25,
-      "entry_rem": 9,
-      "entry_pk7": 1,
+      "lead_days": 5,
+      "occ_pct": 78.6,
+      "rem_rn": 27,
+      "entry_rem": 11,
+      "entry_pk7": 0,
       "er_rem": 1,
       "q_upg_rem": 2,
       "q_upg_cont_rem": 2,
@@ -604,68 +581,68 @@
       "pt_rem": 3,
       "pt_pk7": 1,
       "dt_rem": 7,
-      "dt_cont_rem": 1,
+      "dt_cont_rem": 0,
       "dt_pk7": 1,
       "fam_rem": 1,
-      "fam_pk7": 0,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 9 間(7日+1)｜大床升等池剩 2 間｜DT剩 7 間｜家庭剩 1 間"
+      "evidence_note": "主力大床剩 11 間(7日+0)｜大床升等池剩 2 間｜DT剩 7 間｜家庭剩 1 間"
     },
     {
       "date": "2027-01-08",
       "dow": "五",
-      "lead_days": 7,
-      "occ_pct": 82.5,
-      "rem_rn": 22,
-      "entry_rem": 12,
-      "entry_pk7": 7,
+      "lead_days": 6,
+      "occ_pct": 87.8,
+      "rem_rn": 14,
+      "entry_rem": 10,
+      "entry_pk7": 8,
       "er_rem": 0,
-      "q_upg_rem": 3,
-      "q_upg_cont_rem": 1,
-      "q_upg_pk7": 0,
-      "pt_rem": 1,
+      "q_upg_rem": 2,
+      "q_upg_cont_rem": 2,
+      "q_upg_pk7": -1,
+      "pt_rem": 0,
       "pt_pk7": 2,
-      "dt_rem": 1,
+      "dt_rem": 0,
       "dt_cont_rem": 0,
       "dt_pk7": 4,
-      "fam_rem": 2,
+      "fam_rem": 0,
       "fam_pk7": -1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 12 間(7日+7)｜大床升等池剩 3 間｜DT剩 1 間｜家庭剩 2 間"
+      "evidence_note": "主力大床剩 10 間(7日+8)｜大床升等池剩 2 間｜DT剩 0 間｜家庭剩 0 間"
     },
     {
       "date": "2027-01-09",
       "dow": "六",
-      "lead_days": 8,
-      "occ_pct": 94.4,
-      "rem_rn": 7,
+      "lead_days": 7,
+      "occ_pct": 92.9,
+      "rem_rn": 9,
       "entry_rem": 2,
-      "entry_pk7": 4,
+      "entry_pk7": 6,
       "er_rem": 0,
-      "q_upg_rem": 1,
-      "q_upg_cont_rem": 1,
-      "q_upg_pk7": 0,
+      "q_upg_rem": 2,
+      "q_upg_cont_rem": 2,
+      "q_upg_pk7": -1,
       "pt_rem": 0,
       "pt_pk7": 0,
       "dt_rem": 0,
       "dt_cont_rem": 0,
       "dt_pk7": 4,
-      "fam_rem": 1,
-      "fam_pk7": 0,
+      "fam_rem": 2,
+      "fam_pk7": -1,
       "strategy_code": "hold_and_push",
       "strategy_label": "📈 買氣強勁・穩價鎖利",
-      "evidence_note": "住房率已達 94.4% 且近期原始買氣強，無須額外降價促銷。"
+      "evidence_note": "住房率已達 92.9% 且近期原始買氣強，無須額外降價促銷。"
     },
     {
       "date": "2027-01-10",
       "dow": "日",
-      "lead_days": 9,
-      "occ_pct": 88.1,
-      "rem_rn": 15,
+      "lead_days": 8,
+      "occ_pct": 87.3,
+      "rem_rn": 16,
       "entry_rem": 6,
-      "entry_pk7": 1,
+      "entry_pk7": 2,
       "er_rem": 2,
       "q_upg_rem": 4,
       "q_upg_cont_rem": 4,
@@ -675,16 +652,16 @@
       "dt_rem": 0,
       "dt_cont_rem": 0,
       "dt_pk7": 0,
-      "fam_rem": 2,
-      "fam_pk7": -2,
+      "fam_rem": 3,
+      "fam_pk7": -3,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 6 間(7日+1)｜大床升等池剩 4 間｜DT剩 0 間｜家庭剩 2 間"
+      "evidence_note": "主力大床剩 6 間(7日+2)｜大床升等池剩 4 間｜DT剩 0 間｜家庭剩 3 間"
     },
     {
       "date": "2027-01-11",
       "dow": "一",
-      "lead_days": 10,
+      "lead_days": 9,
       "occ_pct": 81.5,
       "rem_rn": 23,
       "entry_rem": 5,
@@ -692,7 +669,7 @@
       "er_rem": 2,
       "q_upg_rem": 5,
       "q_upg_cont_rem": 5,
-      "q_upg_pk7": -1,
+      "q_upg_pk7": 0,
       "pt_rem": 4,
       "pt_pk7": -1,
       "dt_rem": 2,
@@ -707,17 +684,17 @@
     {
       "date": "2027-01-12",
       "dow": "二",
-      "lead_days": 11,
-      "occ_pct": 69.0,
-      "rem_rn": 39,
+      "lead_days": 10,
+      "occ_pct": 69.8,
+      "rem_rn": 38,
       "entry_rem": 12,
       "entry_pk7": 4,
       "er_rem": 5,
       "q_upg_rem": 9,
       "q_upg_cont_rem": 9,
-      "q_upg_pk7": -1,
-      "pt_rem": 4,
-      "pt_pk7": 1,
+      "q_upg_pk7": 0,
+      "pt_rem": 3,
+      "pt_pk7": 2,
       "dt_rem": 4,
       "dt_cont_rem": 4,
       "dt_pk7": 0,
@@ -730,11 +707,11 @@
     {
       "date": "2027-01-13",
       "dow": "三",
-      "lead_days": 12,
-      "occ_pct": 74.4,
-      "rem_rn": 32,
+      "lead_days": 11,
+      "occ_pct": 75.2,
+      "rem_rn": 31,
       "entry_rem": 10,
-      "entry_pk7": 5,
+      "entry_pk7": 6,
       "er_rem": 5,
       "q_upg_rem": 11,
       "q_upg_cont_rem": 11,
@@ -748,39 +725,39 @@
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 10 間(7日+5)｜大床升等池剩 11 間｜DT剩 5 間｜家庭剩 5 間"
+      "evidence_note": "主力大床剩 10 間(7日+6)｜大床升等池剩 11 間｜DT剩 5 間｜家庭剩 5 間"
     },
     {
       "date": "2027-01-14",
       "dow": "四",
-      "lead_days": 13,
-      "occ_pct": 72.8,
-      "rem_rn": 34,
-      "entry_rem": 12,
-      "entry_pk7": 6,
+      "lead_days": 12,
+      "occ_pct": 74.4,
+      "rem_rn": 32,
+      "entry_rem": 10,
+      "entry_pk7": 7,
       "er_rem": 7,
       "q_upg_rem": 11,
       "q_upg_cont_rem": 11,
-      "q_upg_pk7": 1,
-      "pt_rem": 0,
-      "pt_pk7": 2,
-      "dt_rem": 6,
-      "dt_cont_rem": 6,
-      "dt_pk7": 0,
+      "q_upg_pk7": 0,
+      "pt_rem": 1,
+      "pt_pk7": 0,
+      "dt_rem": 5,
+      "dt_cont_rem": 5,
+      "dt_pk7": 1,
       "fam_rem": 3,
       "fam_pk7": -1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 12 間(7日+6)｜大床升等池剩 11 間｜DT剩 6 間｜家庭剩 3 間"
+      "evidence_note": "主力大床剩 10 間(7日+7)｜大床升等池剩 11 間｜DT剩 5 間｜家庭剩 3 間"
     },
     {
       "date": "2027-01-15",
       "dow": "五",
-      "lead_days": 14,
-      "occ_pct": 65.1,
-      "rem_rn": 44,
-      "entry_rem": 22,
-      "entry_pk7": 3,
+      "lead_days": 13,
+      "occ_pct": 65.9,
+      "rem_rn": 43,
+      "entry_rem": 21,
+      "entry_pk7": 4,
       "er_rem": 7,
       "q_upg_rem": 11,
       "q_upg_cont_rem": 10,
@@ -794,16 +771,16 @@
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 22 間(7日+3)｜大床升等池剩 11 間｜DT剩 7 間｜家庭剩 1 間"
+      "evidence_note": "主力大床剩 21 間(7日+4)｜大床升等池剩 11 間｜DT剩 7 間｜家庭剩 1 間"
     },
     {
       "date": "2027-01-16",
       "dow": "六",
-      "lead_days": 15,
-      "occ_pct": 65.1,
-      "rem_rn": 44,
-      "entry_rem": 16,
-      "entry_pk7": 3,
+      "lead_days": 14,
+      "occ_pct": 65.9,
+      "rem_rn": 43,
+      "entry_rem": 15,
+      "entry_pk7": 4,
       "er_rem": 7,
       "q_upg_rem": 10,
       "q_upg_cont_rem": 10,
@@ -817,20 +794,20 @@
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 16 間(7日+3)｜大床升等池剩 10 間｜DT剩 9 間｜家庭剩 5 間"
+      "evidence_note": "主力大床剩 15 間(7日+4)｜大床升等池剩 10 間｜DT剩 9 間｜家庭剩 5 間"
     },
     {
       "date": "2027-01-17",
       "dow": "日",
-      "lead_days": 16,
-      "occ_pct": 62.7,
-      "rem_rn": 47,
+      "lead_days": 15,
+      "occ_pct": 64.3,
+      "rem_rn": 45,
       "entry_rem": 12,
-      "entry_pk7": 4,
+      "entry_pk7": 5,
       "er_rem": 7,
-      "q_upg_rem": 13,
+      "q_upg_rem": 12,
       "q_upg_cont_rem": 11,
-      "q_upg_pk7": 1,
+      "q_upg_pk7": 2,
       "pt_rem": 1,
       "pt_pk7": 0,
       "dt_rem": 7,
@@ -840,15 +817,15 @@
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 12 間(7日+4)｜大床升等池剩 13 間｜DT剩 7 間｜家庭剩 11 間"
+      "evidence_note": "主力大床剩 12 間(7日+5)｜大床升等池剩 12 間｜DT剩 7 間｜家庭剩 11 間"
     },
     {
       "date": "2027-01-18",
       "dow": "一",
-      "lead_days": 17,
-      "occ_pct": 66.7,
-      "rem_rn": 42,
-      "entry_rem": 14,
+      "lead_days": 16,
+      "occ_pct": 68.3,
+      "rem_rn": 40,
+      "entry_rem": 13,
       "entry_pk7": 8,
       "er_rem": 7,
       "q_upg_rem": 11,
@@ -859,19 +836,19 @@
       "dt_rem": 7,
       "dt_cont_rem": 7,
       "dt_pk7": -2,
-      "fam_rem": 5,
-      "fam_pk7": 2,
+      "fam_rem": 4,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 14 間(7日+8)｜大床升等池剩 11 間｜DT剩 7 間｜家庭剩 5 間"
+      "evidence_note": "主力大床剩 13 間(7日+8)｜大床升等池剩 11 間｜DT剩 7 間｜家庭剩 4 間"
     },
     {
       "date": "2027-01-19",
       "dow": "二",
-      "lead_days": 18,
-      "occ_pct": 57.9,
-      "rem_rn": 53,
-      "entry_rem": 16,
+      "lead_days": 17,
+      "occ_pct": 58.7,
+      "rem_rn": 52,
+      "entry_rem": 15,
       "entry_pk7": 8,
       "er_rem": 7,
       "q_upg_rem": 14,
@@ -883,17 +860,17 @@
       "dt_cont_rem": 12,
       "dt_pk7": -1,
       "fam_rem": 4,
-      "fam_pk7": 2,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 16 間(7日+8)｜大床升等池剩 14 間｜DT剩 12 間｜家庭剩 4 間"
+      "evidence_note": "主力大床剩 15 間(7日+8)｜大床升等池剩 14 間｜DT剩 12 間｜家庭剩 4 間"
     },
     {
       "date": "2027-01-20",
       "dow": "三",
-      "lead_days": 19,
-      "occ_pct": 57.1,
-      "rem_rn": 54,
+      "lead_days": 18,
+      "occ_pct": 57.9,
+      "rem_rn": 53,
       "entry_rem": 15,
       "entry_pk7": 8,
       "er_rem": 8,
@@ -906,7 +883,7 @@
       "dt_cont_rem": 15,
       "dt_pk7": -1,
       "fam_rem": 2,
-      "fam_pk7": 4,
+      "fam_pk7": 3,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
       "evidence_note": "主力大床剩 15 間(7日+8)｜大床升等池剩 15 間｜DT剩 15 間｜家庭剩 2 間"
@@ -914,11 +891,11 @@
     {
       "date": "2027-01-21",
       "dow": "四",
-      "lead_days": 20,
+      "lead_days": 19,
       "occ_pct": 54.8,
       "rem_rn": 57,
       "entry_rem": 17,
-      "entry_pk7": 8,
+      "entry_pk7": 7,
       "er_rem": 8,
       "q_upg_rem": 15,
       "q_upg_cont_rem": 15,
@@ -929,18 +906,18 @@
       "dt_cont_rem": 14,
       "dt_pk7": -1,
       "fam_rem": 0,
-      "fam_pk7": 4,
+      "fam_pk7": 3,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 17 間(7日+8)｜大床升等池剩 15 間｜DT剩 15 間｜家庭剩 0 間"
+      "evidence_note": "主力大床剩 17 間(7日+7)｜大床升等池剩 15 間｜DT剩 15 間｜家庭剩 0 間"
     },
     {
       "date": "2027-01-22",
       "dow": "五",
-      "lead_days": 21,
-      "occ_pct": 45.2,
-      "rem_rn": 69,
-      "entry_rem": 23,
+      "lead_days": 20,
+      "occ_pct": 46.8,
+      "rem_rn": 67,
+      "entry_rem": 22,
       "entry_pk7": 10,
       "er_rem": 8,
       "q_upg_rem": 19,
@@ -951,20 +928,20 @@
       "dt_rem": 14,
       "dt_cont_rem": 14,
       "dt_pk7": 0,
-      "fam_rem": 3,
-      "fam_pk7": 4,
+      "fam_rem": 2,
+      "fam_pk7": 3,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 23 間(7日+10)｜大床升等池剩 19 間｜DT剩 14 間｜家庭剩 3 間"
+      "evidence_note": "主力大床剩 22 間(7日+10)｜大床升等池剩 19 間｜DT剩 14 間｜家庭剩 2 間"
     },
     {
       "date": "2027-01-23",
       "dow": "六",
-      "lead_days": 22,
-      "occ_pct": 43.7,
-      "rem_rn": 71,
-      "entry_rem": 24,
-      "entry_pk7": 10,
+      "lead_days": 21,
+      "occ_pct": 45.2,
+      "rem_rn": 69,
+      "entry_rem": 23,
+      "entry_pk7": 11,
       "er_rem": 8,
       "q_upg_rem": 17,
       "q_upg_cont_rem": 15,
@@ -974,20 +951,20 @@
       "dt_rem": 14,
       "dt_cont_rem": 12,
       "dt_pk7": 0,
-      "fam_rem": 7,
-      "fam_pk7": 3,
+      "fam_rem": 6,
+      "fam_pk7": 4,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 24 間(7日+10)｜大床升等池剩 17 間｜DT剩 14 間｜家庭剩 7 間"
+      "evidence_note": "主力大床剩 23 間(7日+11)｜大床升等池剩 17 間｜DT剩 14 間｜家庭剩 6 間"
     },
     {
       "date": "2027-01-24",
       "dow": "日",
-      "lead_days": 23,
-      "occ_pct": 51.6,
-      "rem_rn": 61,
-      "entry_rem": 22,
-      "entry_pk7": 9,
+      "lead_days": 22,
+      "occ_pct": 53.2,
+      "rem_rn": 59,
+      "entry_rem": 21,
+      "entry_pk7": 10,
       "er_rem": 8,
       "q_upg_rem": 15,
       "q_upg_cont_rem": 14,
@@ -997,19 +974,19 @@
       "dt_rem": 12,
       "dt_cont_rem": 10,
       "dt_pk7": 0,
-      "fam_rem": 6,
-      "fam_pk7": 1,
+      "fam_rem": 5,
+      "fam_pk7": 2,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 22 間(7日+9)｜大床升等池剩 15 間｜DT剩 12 間｜家庭剩 6 間"
+      "evidence_note": "主力大床剩 21 間(7日+10)｜大床升等池剩 15 間｜DT剩 12 間｜家庭剩 5 間"
     },
     {
       "date": "2027-01-25",
       "dow": "一",
-      "lead_days": 24,
-      "occ_pct": 53.2,
-      "rem_rn": 59,
-      "entry_rem": 22,
+      "lead_days": 23,
+      "occ_pct": 54.8,
+      "rem_rn": 57,
+      "entry_rem": 21,
       "entry_pk7": 7,
       "er_rem": 8,
       "q_upg_rem": 14,
@@ -1020,39 +997,39 @@
       "dt_rem": 10,
       "dt_cont_rem": 10,
       "dt_pk7": 0,
-      "fam_rem": 8,
-      "fam_pk7": 0,
+      "fam_rem": 7,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 22 間(7日+7)｜大床升等池剩 14 間｜DT剩 10 間｜家庭剩 8 間"
+      "evidence_note": "主力大床剩 21 間(7日+7)｜大床升等池剩 14 間｜DT剩 10 間｜家庭剩 7 間"
     },
     {
       "date": "2027-01-26",
       "dow": "二",
-      "lead_days": 25,
-      "occ_pct": 42.9,
-      "rem_rn": 72,
-      "entry_rem": 22,
-      "entry_pk7": 3,
+      "lead_days": 24,
+      "occ_pct": 45.2,
+      "rem_rn": 69,
+      "entry_rem": 20,
+      "entry_pk7": 4,
       "er_rem": 8,
       "q_upg_rem": 15,
       "q_upg_cont_rem": 15,
-      "q_upg_pk7": 2,
+      "q_upg_pk7": 1,
       "pt_rem": 7,
       "pt_pk7": 1,
       "dt_rem": 14,
       "dt_cont_rem": 14,
       "dt_pk7": -2,
-      "fam_rem": 11,
-      "fam_pk7": 0,
+      "fam_rem": 10,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 22 間(7日+3)｜大床升等池剩 15 間｜DT剩 14 間｜家庭剩 11 間"
+      "evidence_note": "主力大床剩 20 間(7日+4)｜大床升等池剩 15 間｜DT剩 14 間｜家庭剩 10 間"
     },
     {
       "date": "2027-01-27",
       "dow": "三",
-      "lead_days": 26,
+      "lead_days": 25,
       "occ_pct": 31.7,
       "rem_rn": 86,
       "entry_rem": 27,
@@ -1064,7 +1041,7 @@
       "pt_rem": 10,
       "pt_pk7": 0,
       "dt_rem": 16,
-      "dt_cont_rem": 15,
+      "dt_cont_rem": 16,
       "dt_pk7": -2,
       "fam_rem": 15,
       "fam_pk7": 0,
@@ -1075,38 +1052,38 @@
     {
       "date": "2027-01-28",
       "dow": "四",
-      "lead_days": 27,
+      "lead_days": 26,
       "occ_pct": 31.7,
       "rem_rn": 86,
-      "entry_rem": 27,
-      "entry_pk7": 6,
+      "entry_rem": 26,
+      "entry_pk7": 7,
       "er_rem": 7,
       "q_upg_rem": 15,
       "q_upg_cont_rem": 15,
-      "q_upg_pk7": 0,
+      "q_upg_pk7": -1,
       "pt_rem": 11,
       "pt_pk7": 0,
-      "dt_rem": 15,
-      "dt_cont_rem": 15,
-      "dt_pk7": -1,
+      "dt_rem": 16,
+      "dt_cont_rem": 16,
+      "dt_pk7": -2,
       "fam_rem": 15,
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 27 間(7日+6)｜大床升等池剩 15 間｜DT剩 15 間｜家庭剩 15 間"
+      "evidence_note": "主力大床剩 26 間(7日+7)｜大床升等池剩 15 間｜DT剩 16 間｜家庭剩 15 間"
     },
     {
       "date": "2027-01-29",
       "dow": "五",
-      "lead_days": 28,
-      "occ_pct": 25.4,
-      "rem_rn": 94,
-      "entry_rem": 35,
-      "entry_pk7": 4,
+      "lead_days": 27,
+      "occ_pct": 26.2,
+      "rem_rn": 93,
+      "entry_rem": 34,
+      "entry_pk7": 5,
       "er_rem": 7,
       "q_upg_rem": 16,
       "q_upg_cont_rem": 16,
-      "q_upg_pk7": 0,
+      "q_upg_pk7": -1,
       "pt_rem": 6,
       "pt_pk7": 2,
       "dt_rem": 18,
@@ -1116,20 +1093,20 @@
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 35 間(7日+4)｜大床升等池剩 16 間｜DT剩 18 間｜家庭剩 16 間"
+      "evidence_note": "主力大床剩 34 間(7日+5)｜大床升等池剩 16 間｜DT剩 18 間｜家庭剩 16 間"
     },
     {
       "date": "2027-01-30",
       "dow": "六",
-      "lead_days": 29,
-      "occ_pct": 18.4,
-      "rem_rn": 102,
-      "entry_rem": 40,
-      "entry_pk7": 2,
+      "lead_days": 28,
+      "occ_pct": 19.2,
+      "rem_rn": 101,
+      "entry_rem": 39,
+      "entry_pk7": 3,
       "er_rem": 7,
       "q_upg_rem": 17,
-      "q_upg_cont_rem": 15,
-      "q_upg_pk7": 0,
+      "q_upg_cont_rem": 14,
+      "q_upg_pk7": -1,
       "pt_rem": 9,
       "pt_pk7": 2,
       "dt_rem": 17,
@@ -1139,19 +1116,19 @@
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 40 間(7日+2)｜大床升等池剩 17 間｜DT剩 17 間｜家庭剩 16 間"
+      "evidence_note": "主力大床剩 39 間(7日+3)｜大床升等池剩 17 間｜DT剩 17 間｜家庭剩 16 間"
     },
     {
       "date": "2027-01-31",
       "dow": "日",
-      "lead_days": 30,
-      "occ_pct": 23.8,
-      "rem_rn": 96,
-      "entry_rem": 42,
-      "entry_pk7": 1,
+      "lead_days": 29,
+      "occ_pct": 25.4,
+      "rem_rn": 94,
+      "entry_rem": 41,
+      "entry_pk7": 2,
       "er_rem": 7,
-      "q_upg_rem": 15,
-      "q_upg_cont_rem": 15,
+      "q_upg_rem": 14,
+      "q_upg_cont_rem": 14,
       "q_upg_pk7": 1,
       "pt_rem": 6,
       "pt_pk7": 3,
@@ -1159,61 +1136,61 @@
       "dt_cont_rem": 15,
       "dt_pk7": 1,
       "fam_rem": 15,
-      "fam_pk7": 2,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 42 間(7日+1)｜大床升等池剩 15 間｜DT剩 15 間｜家庭剩 15 間"
+      "evidence_note": "主力大床剩 41 間(7日+2)｜大床升等池剩 14 間｜DT剩 15 間｜家庭剩 15 間"
     },
     {
       "date": "2027-02-01",
       "dow": "一",
-      "lead_days": 31,
-      "occ_pct": 21.4,
-      "rem_rn": 99,
+      "lead_days": 30,
+      "occ_pct": 22.2,
+      "rem_rn": 98,
       "entry_rem": 43,
       "entry_pk7": 0,
       "er_rem": 6,
-      "q_upg_rem": 15,
-      "q_upg_cont_rem": 15,
-      "q_upg_pk7": 1,
+      "q_upg_rem": 14,
+      "q_upg_cont_rem": 14,
+      "q_upg_pk7": 2,
       "pt_rem": 6,
       "pt_pk7": 3,
       "dt_rem": 18,
       "dt_cont_rem": 17,
       "dt_pk7": 1,
       "fam_rem": 14,
-      "fam_pk7": 2,
+      "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 43 間(7日+0)｜大床升等池剩 15 間｜DT剩 18 間｜家庭剩 14 間"
+      "evidence_note": "主力大床剩 43 間(7日+0)｜大床升等池剩 14 間｜DT剩 18 間｜家庭剩 14 間"
     },
     {
       "date": "2027-02-02",
       "dow": "二",
-      "lead_days": 32,
-      "occ_pct": 22.2,
-      "rem_rn": 98,
+      "lead_days": 31,
+      "occ_pct": 23.0,
+      "rem_rn": 97,
       "entry_rem": 42,
       "entry_pk7": 0,
       "er_rem": 6,
-      "q_upg_rem": 15,
-      "q_upg_cont_rem": 15,
-      "q_upg_pk7": 1,
+      "q_upg_rem": 14,
+      "q_upg_cont_rem": 14,
+      "q_upg_pk7": 2,
       "pt_rem": 7,
       "pt_pk7": 2,
       "dt_rem": 17,
       "dt_cont_rem": 16,
       "dt_pk7": 1,
       "fam_rem": 14,
-      "fam_pk7": 2,
+      "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 42 間(7日+0)｜大床升等池剩 15 間｜DT剩 17 間｜家庭剩 14 間"
+      "evidence_note": "主力大床剩 42 間(7日+0)｜大床升等池剩 14 間｜DT剩 17 間｜家庭剩 14 間"
     },
     {
       "date": "2027-02-03",
       "dow": "三",
-      "lead_days": 33,
+      "lead_days": 32,
       "occ_pct": 11.1,
       "rem_rn": 112,
       "entry_rem": 48,
@@ -1236,9 +1213,9 @@
     {
       "date": "2027-02-04",
       "dow": "四",
-      "lead_days": 34,
-      "occ_pct": 14.3,
-      "rem_rn": 108,
+      "lead_days": 33,
+      "occ_pct": 15.1,
+      "rem_rn": 107,
       "entry_rem": 44,
       "entry_pk7": 0,
       "er_rem": 7,
@@ -1250,43 +1227,43 @@
       "dt_rem": 16,
       "dt_cont_rem": 14,
       "dt_pk7": 1,
-      "fam_rem": 18,
-      "fam_pk7": 0,
+      "fam_rem": 17,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 44 間(7日+0)｜大床升等池剩 17 間｜DT剩 16 間｜家庭剩 18 間"
+      "evidence_note": "主力大床剩 44 間(7日+0)｜大床升等池剩 17 間｜DT剩 16 間｜家庭剩 17 間"
     },
     {
       "date": "2027-02-05",
       "dow": "五",
-      "lead_days": 35,
-      "occ_pct": 21.4,
-      "rem_rn": 99,
-      "entry_rem": 39,
+      "lead_days": 34,
+      "occ_pct": 24.6,
+      "rem_rn": 95,
+      "entry_rem": 38,
       "entry_pk7": 0,
       "er_rem": 8,
       "q_upg_rem": 17,
       "q_upg_cont_rem": 17,
       "q_upg_pk7": 0,
-      "pt_rem": 9,
-      "pt_pk7": 1,
+      "pt_rem": 7,
+      "pt_pk7": 4,
       "dt_rem": 14,
       "dt_cont_rem": 14,
       "dt_pk7": 0,
-      "fam_rem": 17,
-      "fam_pk7": 0,
+      "fam_rem": 16,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 39 間(7日+0)｜大床升等池剩 17 間｜DT剩 14 間｜家庭剩 17 間"
+      "evidence_note": "主力大床剩 38 間(7日+0)｜大床升等池剩 17 間｜DT剩 14 間｜家庭剩 16 間"
     },
     {
       "date": "2027-02-06",
       "dow": "六",
-      "lead_days": 36,
-      "occ_pct": 29.4,
-      "rem_rn": 89,
-      "entry_rem": 32,
-      "entry_pk7": 1,
+      "lead_days": 35,
+      "occ_pct": 32.5,
+      "rem_rn": 85,
+      "entry_rem": 29,
+      "entry_pk7": 4,
       "er_rem": 8,
       "q_upg_rem": 17,
       "q_upg_cont_rem": 15,
@@ -1296,20 +1273,20 @@
       "dt_rem": 14,
       "dt_cont_rem": 13,
       "dt_pk7": 0,
-      "fam_rem": 15,
-      "fam_pk7": -1,
+      "fam_rem": 14,
+      "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 32 間(7日+1)｜大床升等池剩 17 間｜DT剩 14 間｜家庭剩 15 間"
+      "evidence_note": "主力大床剩 29 間(7日+4)｜大床升等池剩 17 間｜DT剩 14 間｜家庭剩 14 間"
     },
     {
       "date": "2027-02-07",
       "dow": "日",
-      "lead_days": 37,
-      "occ_pct": 34.9,
-      "rem_rn": 82,
-      "entry_rem": 28,
-      "entry_pk7": 2,
+      "lead_days": 36,
+      "occ_pct": 38.1,
+      "rem_rn": 78,
+      "entry_rem": 27,
+      "entry_pk7": 5,
       "er_rem": 8,
       "q_upg_rem": 15,
       "q_upg_cont_rem": 15,
@@ -1319,20 +1296,20 @@
       "dt_rem": 13,
       "dt_cont_rem": 8,
       "dt_pk7": 0,
-      "fam_rem": 15,
-      "fam_pk7": -1,
+      "fam_rem": 14,
+      "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 28 間(7日+2)｜大床升等池剩 15 間｜DT剩 13 間｜家庭剩 15 間"
+      "evidence_note": "主力大床剩 27 間(7日+5)｜大床升等池剩 15 間｜DT剩 13 間｜家庭剩 14 間"
     },
     {
       "date": "2027-02-08",
       "dow": "一",
-      "lead_days": 38,
-      "occ_pct": 42.9,
-      "rem_rn": 72,
-      "entry_rem": 29,
-      "entry_pk7": 3,
+      "lead_days": 37,
+      "occ_pct": 46.0,
+      "rem_rn": 68,
+      "entry_rem": 26,
+      "entry_pk7": 6,
       "er_rem": 8,
       "q_upg_rem": 16,
       "q_upg_cont_rem": 15,
@@ -1342,16 +1319,16 @@
       "dt_rem": 8,
       "dt_cont_rem": 8,
       "dt_pk7": 1,
-      "fam_rem": 11,
-      "fam_pk7": 0,
+      "fam_rem": 10,
+      "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 29 間(7日+3)｜大床升等池剩 16 間｜DT剩 8 間｜家庭剩 11 間"
+      "evidence_note": "主力大床剩 26 間(7日+6)｜大床升等池剩 16 間｜DT剩 8 間｜家庭剩 10 間"
     },
     {
       "date": "2027-02-09",
       "dow": "二",
-      "lead_days": 39,
+      "lead_days": 38,
       "occ_pct": 32.5,
       "rem_rn": 85,
       "entry_rem": 37,
@@ -1374,7 +1351,7 @@
     {
       "date": "2027-02-10",
       "dow": "三",
-      "lead_days": 40,
+      "lead_days": 39,
       "occ_pct": 39.7,
       "rem_rn": 76,
       "entry_rem": 36,
@@ -1387,7 +1364,7 @@
       "pt_pk7": 2,
       "dt_rem": 10,
       "dt_cont_rem": 9,
-      "dt_pk7": 5,
+      "dt_pk7": 4,
       "fam_rem": 9,
       "fam_pk7": 0,
       "strategy_code": "balanced",
@@ -1397,11 +1374,11 @@
     {
       "date": "2027-02-11",
       "dow": "四",
-      "lead_days": 41,
+      "lead_days": 40,
       "occ_pct": 42.1,
       "rem_rn": 73,
       "entry_rem": 34,
-      "entry_pk7": 1,
+      "entry_pk7": 0,
       "er_rem": 7,
       "q_upg_rem": 14,
       "q_upg_cont_rem": 14,
@@ -1410,1067 +1387,130 @@
       "pt_pk7": 1,
       "dt_rem": 9,
       "dt_cont_rem": 9,
-      "dt_pk7": 5,
+      "dt_pk7": 4,
       "fam_rem": 8,
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 34 間(7日+1)｜大床升等池剩 14 間｜DT剩 9 間｜家庭剩 8 間"
+      "evidence_note": "主力大床剩 34 間(7日+0)｜大床升等池剩 14 間｜DT剩 9 間｜家庭剩 8 間"
     },
     {
       "date": "2027-02-12",
       "dow": "五",
-      "lead_days": 42,
+      "lead_days": 41,
       "occ_pct": 40.5,
       "rem_rn": 75,
       "entry_rem": 32,
-      "entry_pk7": -1,
+      "entry_pk7": -2,
       "er_rem": 6,
       "q_upg_rem": 14,
       "q_upg_cont_rem": 14,
-      "q_upg_pk7": 2,
+      "q_upg_pk7": 1,
       "pt_rem": 7,
       "pt_pk7": 1,
       "dt_rem": 9,
       "dt_cont_rem": 7,
-      "dt_pk7": 6,
+      "dt_pk7": 5,
       "fam_rem": 10,
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 32 間(7日-1)｜大床升等池剩 14 間｜DT剩 9 間｜家庭剩 10 間"
+      "evidence_note": "主力大床剩 32 間(7日-2)｜大床升等池剩 14 間｜DT剩 9 間｜家庭剩 10 間"
     },
     {
       "date": "2027-02-13",
       "dow": "六",
-      "lead_days": 43,
-      "occ_pct": 27.0,
-      "rem_rn": 92,
-      "entry_rem": 43,
+      "lead_days": 42,
+      "occ_pct": 27.8,
+      "rem_rn": 91,
+      "entry_rem": 42,
       "entry_pk7": 1,
       "er_rem": 6,
       "q_upg_rem": 16,
       "q_upg_cont_rem": 16,
-      "q_upg_pk7": 1,
+      "q_upg_pk7": 0,
       "pt_rem": 8,
       "pt_pk7": 0,
       "dt_rem": 7,
       "dt_cont_rem": 7,
-      "dt_pk7": 5,
+      "dt_pk7": 4,
       "fam_rem": 15,
       "fam_pk7": 1,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 43 間(7日+1)｜大床升等池剩 16 間｜DT剩 7 間｜家庭剩 15 間"
+      "evidence_note": "主力大床剩 42 間(7日+1)｜大床升等池剩 16 間｜DT剩 7 間｜家庭剩 15 間"
     },
     {
       "date": "2027-02-14",
       "dow": "日",
-      "lead_days": 44,
-      "occ_pct": 21.4,
-      "rem_rn": 99,
-      "entry_rem": 43,
-      "entry_pk7": 0,
+      "lead_days": 43,
+      "occ_pct": 23.0,
+      "rem_rn": 97,
+      "entry_rem": 42,
+      "entry_pk7": 1,
       "er_rem": 7,
       "q_upg_rem": 17,
       "q_upg_cont_rem": 17,
-      "q_upg_pk7": 0,
-      "pt_rem": 10,
-      "pt_pk7": 0,
+      "q_upg_pk7": -1,
+      "pt_rem": 9,
+      "pt_pk7": 1,
       "dt_rem": 7,
       "dt_cont_rem": 7,
-      "dt_pk7": 5,
+      "dt_pk7": 4,
       "fam_rem": 19,
       "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
-      "evidence_note": "主力大床剩 43 間(7日+0)｜大床升等池剩 17 間｜DT剩 7 間｜家庭剩 19 間"
+      "evidence_note": "主力大床剩 42 間(7日+1)｜大床升等池剩 17 間｜DT剩 7 間｜家庭剩 19 間"
     },
     {
       "date": "2027-02-15",
       "dow": "一",
-      "lead_days": 45,
-      "occ_pct": 21.4,
-      "rem_rn": 99,
+      "lead_days": 44,
+      "occ_pct": 22.2,
+      "rem_rn": 98,
       "entry_rem": 46,
       "entry_pk7": 1,
       "er_rem": 7,
       "q_upg_rem": 18,
       "q_upg_cont_rem": 18,
       "q_upg_pk7": 0,
-      "pt_rem": 10,
-      "pt_pk7": 0,
+      "pt_rem": 9,
+      "pt_pk7": 1,
       "dt_rem": 7,
       "dt_cont_rem": 7,
-      "dt_pk7": 5,
+      "dt_pk7": 4,
       "fam_rem": 15,
-      "fam_pk7": 1,
+      "fam_pk7": 0,
       "strategy_code": "balanced",
       "strategy_label": "✅ 結構平衡",
       "evidence_note": "主力大床剩 46 間(7日+1)｜大床升等池剩 18 間｜DT剩 7 間｜家庭剩 15 間"
+    },
+    {
+      "date": "2027-02-16",
+      "dow": "二",
+      "lead_days": 45,
+      "occ_pct": 21.4,
+      "rem_rn": 99,
+      "entry_rem": 44,
+      "entry_pk7": 1,
+      "er_rem": 8,
+      "q_upg_rem": 18,
+      "q_upg_cont_rem": 18,
+      "q_upg_pk7": 1,
+      "pt_rem": 10,
+      "pt_pk7": 1,
+      "dt_rem": 10,
+      "dt_cont_rem": 10,
+      "dt_pk7": 4,
+      "fam_rem": 14,
+      "fam_pk7": 0,
+      "strategy_code": "balanced",
+      "strategy_label": "✅ 結構平衡",
+      "evidence_note": "主力大床剩 44 間(7日+1)｜大床升等池剩 18 間｜DT剩 10 間｜家庭剩 14 間"
     }
   ],
   "booking_curves": [
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DF",
-      "bk_date": "2026-03-27",
-      "lead_at_bk": 280,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 14053,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DF",
-      "bk_date": "2026-04-05",
-      "lead_at_bk": 271,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 14115,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DF",
-      "bk_date": "2026-04-29",
-      "lead_at_bk": 247,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 14348,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DF",
-      "bk_date": "2026-06-19",
-      "lead_at_bk": 196,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 18880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DF",
-      "bk_date": "2026-07-05",
-      "lead_at_bk": 180,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 18800,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DF",
-      "bk_date": "2026-12-07",
-      "lead_at_bk": 25,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 20880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DF",
-      "bk_date": "2026-12-17",
-      "lead_at_bk": 15,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 18047,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DF",
-      "bk_date": "2026-12-27",
-      "lead_at_bk": 5,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 22480,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-07-31",
-      "lead_at_bk": 154,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9880,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-09-08",
-      "lead_at_bk": 115,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-10-16",
-      "lead_at_bk": 77,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7465,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-10-28",
-      "lead_at_bk": 65,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 9078,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-11-02",
-      "lead_at_bk": 60,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 9100,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-11-07",
-      "lead_at_bk": 55,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 9100,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-11-10",
-      "lead_at_bk": 52,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7616,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-11-11",
-      "lead_at_bk": 51,
-      "meal": "RO",
-      "rn": 3,
-      "avg_rate": 7616,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-11-14",
-      "lead_at_bk": 48,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7616,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-11-20",
-      "lead_at_bk": 42,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9803,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-12-27",
-      "lead_at_bk": 5,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 11288,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-12-28",
-      "lead_at_bk": 4,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 11066,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-12-29",
-      "lead_at_bk": 3,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 11288,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DT",
-      "bk_date": "2026-12-31",
-      "lead_at_bk": 1,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 9248,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DTP",
-      "bk_date": "2026-09-01",
-      "lead_at_bk": 122,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 14115,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DTP",
-      "bk_date": "2026-11-04",
-      "lead_at_bk": 58,
-      "meal": "BF",
-      "rn": 2,
-      "avg_rate": 13204,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "DTP",
-      "bk_date": "2026-12-17",
-      "lead_at_bk": 15,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 17075,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "E",
-      "bk_date": "2026-03-11",
-      "lead_at_bk": 296,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 8738,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "E",
-      "bk_date": "2026-09-30",
-      "lead_at_bk": 93,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 10276,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "E",
-      "bk_date": "2026-11-12",
-      "lead_at_bk": 50,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "E",
-      "bk_date": "2026-12-22",
-      "lead_at_bk": 10,
-      "meal": "BF",
-      "rn": 2,
-      "avg_rate": 11754,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "E",
-      "bk_date": "2026-12-31",
-      "lead_at_bk": 1,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 10380,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "ER",
-      "bk_date": "2026-04-23",
-      "lead_at_bk": 253,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8398,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "ER",
-      "bk_date": "2026-05-16",
-      "lead_at_bk": 230,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8398,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "ER",
-      "bk_date": "2026-07-28",
-      "lead_at_bk": 157,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 8399,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "ER",
-      "bk_date": "2026-07-31",
-      "lead_at_bk": 154,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "F",
-      "bk_date": "2026-01-19",
-      "lead_at_bk": 347,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 11798,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "F",
-      "bk_date": "2026-07-14",
-      "lead_at_bk": 171,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 13233,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "F",
-      "bk_date": "2026-10-08",
-      "lead_at_bk": 85,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 15157,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "F",
-      "bk_date": "2026-11-25",
-      "lead_at_bk": 37,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 16048,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "F",
-      "bk_date": "2026-12-13",
-      "lead_at_bk": 19,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 16048,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "F",
-      "bk_date": "2026-12-27",
-      "lead_at_bk": 5,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 16048,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "F",
-      "bk_date": "2026-12-29",
-      "lead_at_bk": 3,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 18880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "F",
-      "bk_date": "2026-12-30",
-      "lead_at_bk": 2,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 19108,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "LDT",
-      "bk_date": "2026-11-18",
-      "lead_at_bk": 44,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 11680,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-11",
-      "lead_at_bk": 21,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 10778,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-14",
-      "lead_at_bk": 18,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 10339,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-19",
-      "lead_at_bk": 13,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 12380,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-07-14",
-      "lead_at_bk": 171,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7067,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-08-06",
-      "lead_at_bk": 148,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9422,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-08-25",
-      "lead_at_bk": 129,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7208,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-09-02",
-      "lead_at_bk": 121,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7208,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-09-27",
-      "lead_at_bk": 96,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-10-03",
-      "lead_at_bk": 90,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-10-14",
-      "lead_at_bk": 79,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 9680,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-10-19",
-      "lead_at_bk": 74,
-      "meal": "BF",
-      "rn": 2,
-      "avg_rate": 8228,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-10-19",
-      "lead_at_bk": 74,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-10-21",
-      "lead_at_bk": 72,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-10-23",
-      "lead_at_bk": 70,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-10-24",
-      "lead_at_bk": 69,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7400,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-10-28",
-      "lead_at_bk": 65,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-11-07",
-      "lead_at_bk": 55,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8058,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-11-15",
-      "lead_at_bk": 47,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8058,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-12-14",
-      "lead_at_bk": 18,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8734,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-12-17",
-      "lead_at_bk": 15,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8734,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-12-25",
-      "lead_at_bk": 7,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 12680,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PD",
-      "bk_date": "2026-12-26",
-      "lead_at_bk": 6,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9900,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-05-06",
-      "lead_at_bk": 240,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7378,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-08-26",
-      "lead_at_bk": 128,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7377,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-10-04",
-      "lead_at_bk": 89,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7400,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-10-12",
-      "lead_at_bk": 81,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7400,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-10-16",
-      "lead_at_bk": 77,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-11-01",
-      "lead_at_bk": 61,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-11-11",
-      "lead_at_bk": 51,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8398,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-11-19",
-      "lead_at_bk": 43,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9330,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "PT",
-      "bk_date": "2026-12-09",
-      "lead_at_bk": 23,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 10275,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "S",
-      "bk_date": "2026-12-06",
-      "lead_at_bk": 26,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "S",
-      "bk_date": "2026-12-08",
-      "lead_at_bk": 24,
-      "meal": "RO",
-      "rn": 4,
-      "avg_rate": 12174,
-      "upgraded_rn": 2
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "S",
-      "bk_date": "2026-12-12",
-      "lead_at_bk": 20,
-      "meal": "RO",
-      "rn": 3,
-      "avg_rate": 8818,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "S",
-      "bk_date": "2026-12-28",
-      "lead_at_bk": 4,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8823,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "S",
-      "bk_date": "2026-12-30",
-      "lead_at_bk": 2,
-      "meal": "RO",
-      "rn": 3,
-      "avg_rate": 7548,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-03-28",
-      "lead_at_bk": 279,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7004,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-08-01",
-      "lead_at_bk": 153,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-08-03",
-      "lead_at_bk": 151,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7271,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-09-25",
-      "lead_at_bk": 98,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 6698,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-09-27",
-      "lead_at_bk": 96,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 6698,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-10-06",
-      "lead_at_bk": 87,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 6325,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-10-10",
-      "lead_at_bk": 83,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 7880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-10-19",
-      "lead_at_bk": 74,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 6566,
-      "upgraded_rn": 1
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-10-21",
-      "lead_at_bk": 72,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 6868,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-10-25",
-      "lead_at_bk": 68,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 6868,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-11-10",
-      "lead_at_bk": 52,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-11-13",
-      "lead_at_bk": 49,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7129,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-11-22",
-      "lead_at_bk": 40,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7400,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-11-27",
-      "lead_at_bk": 35,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 9880,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-12-06",
-      "lead_at_bk": 26,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8398,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-12-14",
-      "lead_at_bk": 18,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 7931,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-01",
-      "orig_rt": "SP",
-      "bk_date": "2026-12-24",
-      "lead_at_bk": 8,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 9248,
-      "upgraded_rn": 0
-    },
     {
       "stay_date": "2027-01-02",
       "orig_rt": "DF",
@@ -2909,6 +1949,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 6808,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-02",
+      "orig_rt": "LDT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 1,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 7377,
       "upgraded_rn": 0
     },
     {
@@ -3783,6 +2833,16 @@
     },
     {
       "stay_date": "2027-01-03",
+      "orig_rt": "LDT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 2,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 4998,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-03",
       "orig_rt": "PD",
       "bk_date": "2026-08-25",
       "lead_at_bk": 131,
@@ -4533,6 +3593,16 @@
     },
     {
       "stay_date": "2027-01-04",
+      "orig_rt": "LDT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 3,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 5338,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-04",
       "orig_rt": "PD",
       "bk_date": "2026-09-13",
       "lead_at_bk": 113,
@@ -5069,6 +4139,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2955,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-04",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 3,
+      "meal": "RO",
+      "rn": 2,
+      "avg_rate": 2876,
       "upgraded_rn": 0
     },
     {
@@ -6012,6 +5092,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-05",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 4,
+      "meal": "RO",
+      "rn": 2,
+      "avg_rate": 2646,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-06",
       "orig_rt": "DF",
       "bk_date": "2026-09-20",
@@ -6843,6 +5933,16 @@
     },
     {
       "stay_date": "2027-01-06",
+      "orig_rt": "S",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 5,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2677,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-06",
       "orig_rt": "SP",
       "bk_date": "2026-09-13",
       "lead_at_bk": 115,
@@ -6994,21 +6094,21 @@
     {
       "stay_date": "2027-01-06",
       "orig_rt": "SP",
-      "bk_date": "2026-12-29",
-      "lead_at_bk": 8,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 2794,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-06",
-      "orig_rt": "SP",
       "bk_date": "2026-12-30",
       "lead_at_bk": 7,
       "meal": "RO",
       "rn": 1,
       "avg_rate": 3106,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-06",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 5,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2632,
       "upgraded_rn": 0
     },
     {
@@ -7787,8 +6887,8 @@
       "bk_date": "2026-11-02",
       "lead_at_bk": 66,
       "meal": "RO",
-      "rn": 3,
-      "avg_rate": 2521,
+      "rn": 2,
+      "avg_rate": 2473,
       "upgraded_rn": 0
     },
     {
@@ -7887,8 +6987,8 @@
       "bk_date": "2026-12-29",
       "lead_at_bk": 9,
       "meal": "RO",
-      "rn": 3,
-      "avg_rate": 3002,
+      "rn": 2,
+      "avg_rate": 3106,
       "upgraded_rn": 0
     },
     {
@@ -7944,8 +7044,8 @@
     {
       "stay_date": "2027-01-08",
       "orig_rt": "DF",
-      "bk_date": "2026-12-20",
-      "lead_at_bk": 19,
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 7,
       "meal": "BF",
       "rn": 1,
       "avg_rate": 12308,
@@ -8244,16 +7344,6 @@
     {
       "stay_date": "2027-01-08",
       "orig_rt": "F",
-      "bk_date": "2026-12-06",
-      "lead_at_bk": 33,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8092,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-08",
-      "orig_rt": "F",
       "bk_date": "2026-12-17",
       "lead_at_bk": 22,
       "meal": "RO",
@@ -8279,16 +7369,6 @@
       "meal": "BF",
       "rn": 1,
       "avg_rate": 11314,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-08",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-05",
-      "lead_at_bk": 34,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 6233,
       "upgraded_rn": 0
     },
     {
@@ -8797,8 +7877,8 @@
       "bk_date": "2026-12-29",
       "lead_at_bk": 10,
       "meal": "RO",
-      "rn": 3,
-      "avg_rate": 4727,
+      "rn": 2,
+      "avg_rate": 4891,
       "upgraded_rn": 0
     },
     {
@@ -8854,21 +7934,21 @@
     {
       "stay_date": "2027-01-09",
       "orig_rt": "DF",
-      "bk_date": "2026-12-20",
-      "lead_at_bk": 20,
-      "meal": "BF",
-      "rn": 1,
-      "avg_rate": 15708,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-09",
-      "orig_rt": "DF",
       "bk_date": "2026-12-30",
       "lead_at_bk": 10,
       "meal": "RO",
       "rn": 1,
       "avg_rate": 14348,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-09",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 8,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 15708,
       "upgraded_rn": 0
     },
     {
@@ -9184,16 +8264,6 @@
     {
       "stay_date": "2027-01-09",
       "orig_rt": "F",
-      "bk_date": "2026-12-06",
-      "lead_at_bk": 34,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 11142,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-09",
-      "orig_rt": "F",
       "bk_date": "2026-12-17",
       "lead_at_bk": 23,
       "meal": "RO",
@@ -9229,16 +8299,6 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 8398,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-09",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-05",
-      "lead_at_bk": 35,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 8234,
       "upgraded_rn": 0
     },
     {
@@ -10123,6 +9183,16 @@
     },
     {
       "stay_date": "2027-01-10",
+      "orig_rt": "E",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 9,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 5364,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-10",
       "orig_rt": "ER",
       "bk_date": "2026-09-30",
       "lead_at_bk": 102,
@@ -10184,16 +9254,6 @@
     {
       "stay_date": "2027-01-10",
       "orig_rt": "F",
-      "bk_date": "2026-12-06",
-      "lead_at_bk": 35,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 6487,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-10",
-      "orig_rt": "F",
       "bk_date": "2026-12-09",
       "lead_at_bk": 32,
       "meal": "RO",
@@ -10229,16 +9289,6 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 6080,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-10",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-05",
-      "lead_at_bk": 36,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 5066,
       "upgraded_rn": 0
     },
     {
@@ -11043,6 +10093,16 @@
     },
     {
       "stay_date": "2027-01-11",
+      "orig_rt": "E",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 10,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 4042,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-11",
       "orig_rt": "ER",
       "bk_date": "2026-09-30",
       "lead_at_bk": 103,
@@ -11119,16 +10179,6 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 4279,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-11",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-05",
-      "lead_at_bk": 37,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 4233,
       "upgraded_rn": 0
     },
     {
@@ -11883,6 +10933,16 @@
     },
     {
       "stay_date": "2027-01-12",
+      "orig_rt": "E",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 11,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 4042,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-12",
       "orig_rt": "F",
       "bk_date": "2026-11-14",
       "lead_at_bk": 59,
@@ -11929,16 +10989,6 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 6018,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-12",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-05",
-      "lead_at_bk": 38,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 4067,
       "upgraded_rn": 0
     },
     {
@@ -12169,6 +11219,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2955,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-12",
+      "orig_rt": "PT",
+      "bk_date": "2027-01-02",
+      "lead_at_bk": 10,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 3680,
       "upgraded_rn": 0
     },
     {
@@ -12504,16 +11564,6 @@
     {
       "stay_date": "2027-01-13",
       "orig_rt": "DT",
-      "bk_date": "2026-12-13",
-      "lead_at_bk": 31,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 3677,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-13",
-      "orig_rt": "DT",
       "bk_date": "2026-12-15",
       "lead_at_bk": 29,
       "meal": "RO",
@@ -12529,6 +11579,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 3853,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-13",
+      "orig_rt": "DT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 12,
+      "meal": "RO",
+      "rn": 2,
+      "avg_rate": 3275,
       "upgraded_rn": 0
     },
     {
@@ -12613,6 +11673,16 @@
     },
     {
       "stay_date": "2027-01-13",
+      "orig_rt": "E",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 12,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 4464,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-13",
       "orig_rt": "F",
       "bk_date": "2026-10-09",
       "lead_at_bk": 96,
@@ -12659,16 +11729,6 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 5350,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-13",
-      "orig_rt": "LDT",
-      "bk_date": "2026-12-05",
-      "lead_at_bk": 39,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 4067,
       "upgraded_rn": 0
     },
     {
@@ -13142,6 +12202,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-13",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 12,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 3400,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-14",
       "orig_rt": "DF",
       "bk_date": "2026-10-22",
@@ -13284,21 +12354,21 @@
     {
       "stay_date": "2027-01-14",
       "orig_rt": "DT",
-      "bk_date": "2026-12-13",
-      "lead_at_bk": 32,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 3677,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-14",
-      "orig_rt": "DT",
       "bk_date": "2026-12-15",
       "lead_at_bk": 30,
       "meal": "RO",
       "rn": 1,
       "avg_rate": 3245,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-14",
+      "orig_rt": "DT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 13,
+      "meal": "RO",
+      "rn": 3,
+      "avg_rate": 3339,
       "upgraded_rn": 0
     },
     {
@@ -13714,16 +12784,6 @@
     {
       "stay_date": "2027-01-14",
       "orig_rt": "PT",
-      "bk_date": "2026-12-26",
-      "lead_at_bk": 19,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 3655,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-14",
-      "orig_rt": "PT",
       "bk_date": "2026-12-29",
       "lead_at_bk": 16,
       "meal": "RO",
@@ -13902,6 +12962,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-14",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 13,
+      "meal": "RO",
+      "rn": 2,
+      "avg_rate": 3064,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-15",
       "orig_rt": "DF",
       "bk_date": "2026-10-19",
@@ -14064,21 +13134,21 @@
     {
       "stay_date": "2027-01-15",
       "orig_rt": "DT",
-      "bk_date": "2026-12-13",
-      "lead_at_bk": 33,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 4399,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-15",
-      "orig_rt": "DT",
       "bk_date": "2026-12-15",
       "lead_at_bk": 31,
       "meal": "RO",
       "rn": 1,
       "avg_rate": 3882,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-15",
+      "orig_rt": "DT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 14,
+      "meal": "RO",
+      "rn": 2,
+      "avg_rate": 5523,
       "upgraded_rn": 0
     },
     {
@@ -14582,6 +13652,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-15",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 14,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 4720,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-16",
       "orig_rt": "DF",
       "bk_date": "2026-10-19",
@@ -14714,21 +13794,21 @@
     {
       "stay_date": "2027-01-16",
       "orig_rt": "DT",
-      "bk_date": "2026-12-13",
-      "lead_at_bk": 34,
-      "meal": "RO",
-      "rn": 2,
-      "avg_rate": 5202,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-16",
-      "orig_rt": "DT",
       "bk_date": "2026-12-14",
       "lead_at_bk": 33,
       "meal": "RO",
       "rn": 1,
       "avg_rate": 4896,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-16",
+      "orig_rt": "DT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 15,
+      "meal": "RO",
+      "rn": 2,
+      "avg_rate": 6165,
       "upgraded_rn": 0
     },
     {
@@ -15332,6 +14412,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-16",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 15,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 5041,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-17",
       "orig_rt": "DF",
       "bk_date": "2026-10-19",
@@ -15549,6 +14639,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 3400,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-17",
+      "orig_rt": "E",
+      "bk_date": "2027-01-02",
+      "lead_at_bk": 15,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 4880,
       "upgraded_rn": 0
     },
     {
@@ -16022,6 +15122,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-17",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 16,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2954,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-18",
       "orig_rt": "DF",
       "bk_date": "2026-10-19",
@@ -16079,6 +15189,16 @@
       "meal": "BF",
       "rn": 1,
       "avg_rate": 8149,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-18",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 17,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 7064,
       "upgraded_rn": 0
     },
     {
@@ -16782,6 +15902,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-18",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 17,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2633,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-19",
       "orig_rt": "DF",
       "bk_date": "2026-10-01",
@@ -17402,6 +16532,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-19",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 18,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2472,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-20",
       "orig_rt": "DF",
       "bk_date": "2026-10-01",
@@ -17999,6 +17139,16 @@
       "meal": "RO",
       "rn": 2,
       "avg_rate": 2610,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-20",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 19,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2473,
       "upgraded_rn": 0
     },
     {
@@ -18673,6 +17823,16 @@
     },
     {
       "stay_date": "2027-01-22",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 21,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 8221,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-22",
       "orig_rt": "DT",
       "bk_date": "2026-09-14",
       "lead_at_bk": 130,
@@ -18899,6 +18059,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 5743,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-22",
+      "orig_rt": "PD",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 21,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 4593,
       "upgraded_rn": 0
     },
     {
@@ -19133,6 +18303,16 @@
     },
     {
       "stay_date": "2027-01-23",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 22,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 10487,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-23",
       "orig_rt": "DT",
       "bk_date": "2026-09-14",
       "lead_at_bk": 131,
@@ -19283,6 +18463,16 @@
     },
     {
       "stay_date": "2027-01-23",
+      "orig_rt": "PD",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 22,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 5350,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-23",
       "orig_rt": "PT",
       "bk_date": "2026-09-25",
       "lead_at_bk": 120,
@@ -19389,16 +18579,6 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 5760,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-23",
-      "orig_rt": "SP",
-      "bk_date": "2026-12-01",
-      "lead_at_bk": 53,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 5202,
       "upgraded_rn": 0
     },
     {
@@ -19517,7 +18697,7 @@
       "bk_date": "2027-01-01",
       "lead_at_bk": 22,
       "meal": "RO",
-      "rn": 1,
+      "rn": 2,
       "avg_rate": 5363,
       "upgraded_rn": 0
     },
@@ -19569,6 +18749,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 6642,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-24",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 23,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 6710,
       "upgraded_rn": 0
     },
     {
@@ -19823,6 +19013,16 @@
     },
     {
       "stay_date": "2027-01-24",
+      "orig_rt": "PD",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 23,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2478,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-24",
       "orig_rt": "PT",
       "bk_date": "2026-09-25",
       "lead_at_bk": 121,
@@ -19909,16 +19109,6 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 3271,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-24",
-      "orig_rt": "SP",
-      "bk_date": "2026-12-01",
-      "lead_at_bk": 54,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 2955,
       "upgraded_rn": 0
     },
     {
@@ -20077,7 +19267,7 @@
       "bk_date": "2027-01-01",
       "lead_at_bk": 23,
       "meal": "RO",
-      "rn": 1,
+      "rn": 2,
       "avg_rate": 2473,
       "upgraded_rn": 0
     },
@@ -20139,6 +19329,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 6641,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-25",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 24,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 6407,
       "upgraded_rn": 0
     },
     {
@@ -20403,6 +19603,16 @@
     },
     {
       "stay_date": "2027-01-25",
+      "orig_rt": "PD",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 24,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2478,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-25",
       "orig_rt": "PT",
       "bk_date": "2026-09-25",
       "lead_at_bk": 122,
@@ -20499,16 +19709,6 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2667,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-25",
-      "orig_rt": "SP",
-      "bk_date": "2026-12-01",
-      "lead_at_bk": 55,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 2408,
       "upgraded_rn": 0
     },
     {
@@ -20657,7 +19857,7 @@
       "bk_date": "2027-01-01",
       "lead_at_bk": 24,
       "meal": "RO",
-      "rn": 1,
+      "rn": 2,
       "avg_rate": 2473,
       "upgraded_rn": 0
     },
@@ -20709,6 +19909,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 5953,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-26",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 25,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 5952,
       "upgraded_rn": 0
     },
     {
@@ -20953,6 +20163,16 @@
     },
     {
       "stay_date": "2027-01-26",
+      "orig_rt": "PD",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 25,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2569,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-26",
       "orig_rt": "PT",
       "bk_date": "2026-11-12",
       "lead_at_bk": 75,
@@ -20999,6 +20219,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2787,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-26",
+      "orig_rt": "S",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 25,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2193,
       "upgraded_rn": 0
     },
     {
@@ -21574,16 +20804,6 @@
     {
       "stay_date": "2027-01-28",
       "orig_rt": "DT",
-      "bk_date": "2026-10-29",
-      "lead_at_bk": 91,
-      "meal": "RO",
-      "rn": 1,
-      "avg_rate": 2958,
-      "upgraded_rn": 0
-    },
-    {
-      "stay_date": "2027-01-28",
-      "orig_rt": "DT",
       "bk_date": "2026-11-01",
       "lead_at_bk": 88,
       "meal": "RO",
@@ -21759,6 +20979,16 @@
       "meal": "RO",
       "rn": 2,
       "avg_rate": 2787,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-28",
+      "orig_rt": "PD",
+      "bk_date": "2027-01-02",
+      "lead_at_bk": 26,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2788,
       "upgraded_rn": 0
     },
     {
@@ -22172,6 +21402,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-29",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 28,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 4077,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-30",
       "orig_rt": "DF",
       "bk_date": "2026-10-05",
@@ -22382,6 +21622,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-30",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 29,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 4720,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-01-31",
       "orig_rt": "DF",
       "bk_date": "2026-10-05",
@@ -22469,6 +21719,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2418,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-01-31",
+      "orig_rt": "E",
+      "bk_date": "2027-01-02",
+      "lead_at_bk": 29,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2698,
       "upgraded_rn": 0
     },
     {
@@ -22642,6 +21902,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-01-31",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 30,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2247,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-02-01",
       "orig_rt": "DF",
       "bk_date": "2026-10-05",
@@ -22719,6 +21989,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2418,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-01",
+      "orig_rt": "E",
+      "bk_date": "2027-01-02",
+      "lead_at_bk": 30,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2698,
       "upgraded_rn": 0
     },
     {
@@ -22959,6 +22239,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2418,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-02",
+      "orig_rt": "E",
+      "bk_date": "2027-01-02",
+      "lead_at_bk": 31,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2697,
       "upgraded_rn": 0
     },
     {
@@ -23283,6 +22573,16 @@
     },
     {
       "stay_date": "2027-02-04",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 34,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 5202,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-04",
       "orig_rt": "DT",
       "bk_date": "2026-10-25",
       "lead_at_bk": 102,
@@ -23453,6 +22753,16 @@
     },
     {
       "stay_date": "2027-02-05",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 35,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 7931,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-05",
       "orig_rt": "DT",
       "bk_date": "2026-10-23",
       "lead_at_bk": 105,
@@ -23603,6 +22913,16 @@
     },
     {
       "stay_date": "2027-02-05",
+      "orig_rt": "PT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 35,
+      "meal": "RO",
+      "rn": 3,
+      "avg_rate": 4013,
+      "upgraded_rn": 1
+    },
+    {
+      "stay_date": "2027-02-05",
       "orig_rt": "SP",
       "bk_date": "2026-11-11",
       "lead_at_bk": 86,
@@ -23669,6 +22989,16 @@
       "meal": "RO",
       "rn": 3,
       "avg_rate": 3107,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-06",
+      "orig_rt": "DF",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 36,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 9392,
       "upgraded_rn": 0
     },
     {
@@ -23952,6 +23282,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-02-06",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 36,
+      "meal": "RO",
+      "rn": 3,
+      "avg_rate": 4399,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-02-07",
       "orig_rt": "DT",
       "bk_date": "2026-10-23",
@@ -24079,6 +23419,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 9537,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-07",
+      "orig_rt": "F",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 37,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 9248,
       "upgraded_rn": 0
     },
     {
@@ -24259,6 +23609,16 @@
       "meal": "RO",
       "rn": 2,
       "avg_rate": 3838,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-07",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 37,
+      "meal": "RO",
+      "rn": 3,
+      "avg_rate": 4239,
       "upgraded_rn": 0
     },
     {
@@ -24469,6 +23829,16 @@
       "meal": "BF",
       "rn": 1,
       "avg_rate": 11458,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-08",
+      "orig_rt": "F",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 38,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 10098,
       "upgraded_rn": 0
     },
     {
@@ -24689,6 +24059,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 4534,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-08",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 38,
+      "meal": "RO",
+      "rn": 3,
+      "avg_rate": 4078,
       "upgraded_rn": 0
     },
     {
@@ -26562,6 +25942,16 @@
       "upgraded_rn": 0
     },
     {
+      "stay_date": "2027-02-13",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 43,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 5480,
+      "upgraded_rn": 0
+    },
+    {
       "stay_date": "2027-02-14",
       "orig_rt": "DF",
       "bk_date": "2026-12-22",
@@ -26743,6 +26133,16 @@
     },
     {
       "stay_date": "2027-02-14",
+      "orig_rt": "PT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 44,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2478,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-14",
       "orig_rt": "SP",
       "bk_date": "2026-12-03",
       "lead_at_bk": 73,
@@ -26809,6 +26209,16 @@
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2312,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-14",
+      "orig_rt": "SP",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 44,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 3000,
       "upgraded_rn": 0
     },
     {
@@ -27023,6 +26433,16 @@
     },
     {
       "stay_date": "2027-02-15",
+      "orig_rt": "PT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 45,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2478,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-15",
       "orig_rt": "SP",
       "bk_date": "2026-12-03",
       "lead_at_bk": 74,
@@ -27056,6 +26476,256 @@
       "orig_rt": "SP",
       "bk_date": "2026-12-29",
       "lead_at_bk": 48,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2408,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DF",
+      "bk_date": "2026-12-22",
+      "lead_at_bk": 56,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 5400,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DT",
+      "bk_date": "2026-09-20",
+      "lead_at_bk": 149,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2630,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DT",
+      "bk_date": "2026-11-28",
+      "lead_at_bk": 80,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 3385,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DT",
+      "bk_date": "2026-12-01",
+      "lead_at_bk": 77,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 3271,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DT",
+      "bk_date": "2026-12-09",
+      "lead_at_bk": 69,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2781,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DT",
+      "bk_date": "2026-12-27",
+      "lead_at_bk": 51,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2781,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DT",
+      "bk_date": "2026-12-30",
+      "lead_at_bk": 48,
+      "meal": "RO",
+      "rn": 3,
+      "avg_rate": 3108,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 46,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 3094,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DTP",
+      "bk_date": "2026-10-15",
+      "lead_at_bk": 124,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 5640,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DTP",
+      "bk_date": "2026-10-26",
+      "lead_at_bk": 113,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 4694,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "DTP",
+      "bk_date": "2026-11-04",
+      "lead_at_bk": 104,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 5176,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "E",
+      "bk_date": "2026-10-20",
+      "lead_at_bk": 119,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2633,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "E",
+      "bk_date": "2027-01-02",
+      "lead_at_bk": 45,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2787,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "F",
+      "bk_date": "2026-12-03",
+      "lead_at_bk": 75,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 4560,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "F",
+      "bk_date": "2026-12-16",
+      "lead_at_bk": 62,
+      "meal": "BF",
+      "rn": 1,
+      "avg_rate": 5652,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "PD",
+      "bk_date": "2026-10-25",
+      "lead_at_bk": 114,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2418,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "PD",
+      "bk_date": "2026-12-18",
+      "lead_at_bk": 60,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2418,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "PD",
+      "bk_date": "2026-12-20",
+      "lead_at_bk": 58,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2569,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "PT",
+      "bk_date": "2026-12-15",
+      "lead_at_bk": 63,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2478,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "PT",
+      "bk_date": "2027-01-01",
+      "lead_at_bk": 46,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2478,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "SP",
+      "bk_date": "2026-10-28",
+      "lead_at_bk": 111,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2312,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "SP",
+      "bk_date": "2026-12-03",
+      "lead_at_bk": 75,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2176,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "SP",
+      "bk_date": "2026-12-12",
+      "lead_at_bk": 66,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2379,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "SP",
+      "bk_date": "2026-12-13",
+      "lead_at_bk": 65,
+      "meal": "RO",
+      "rn": 1,
+      "avg_rate": 2666,
+      "upgraded_rn": 0
+    },
+    {
+      "stay_date": "2027-02-16",
+      "orig_rt": "SP",
+      "bk_date": "2026-12-29",
+      "lead_at_bk": 49,
       "meal": "RO",
       "rn": 1,
       "avg_rate": 2408,
